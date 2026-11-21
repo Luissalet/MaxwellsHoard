@@ -3,6 +3,8 @@ import copy
 
 import pytest
 
+from maxwell.mcp_server import mcp
+
 from maxwell.fem import run
 from maxwell.model import ProblemError
 from maxwell.studies import reference_cases, refinement
@@ -108,7 +110,9 @@ async def test_missing_strength_and_duplicate_mesh_levels_through_real_mcp(tmp_p
     async with stdio_client(params) as (read,write):
         async with ClientSession(read,write) as session:
             await session.initialize()
-            assert len((await session.list_tools()).tools) == 10
+            expected = await mcp.list_tools()
+            actual = (await session.list_tools()).tools
+            assert sorted(actual, key=lambda t: t.name) == sorted(expected, key=lambda t: t.name)
             assert not root.exists()
             p = mixed_strength()
             p["requirements"] = [{"quantity":"safety_factor","min":2}]
