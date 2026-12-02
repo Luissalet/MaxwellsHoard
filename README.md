@@ -6,24 +6,24 @@ Local physical engineering for plate-like parts: steady heat conduction and plan
 
 ## What it is
 
-Maxwell's Hoard solves physical engineering problems for plate-like parts on your own PC: **steady heat conduction** and **plane-stress linear elasticity** solved with quadratic finite elements, with every condition stated, every result checked against a balance, and a solver that is trusted only as far as its analytical references pass.
+Maxwell's Hoard solves **steady heat conduction** and **plane-stress linear elasticity** for plate-like parts locally with quadratic finite elements. It reports the energy or force balance for each solve and provides analytical reference cases to check the solver.
 
-Maxwell keeps the geometry, materials, supports, loads, heat sources, mesh and assumptions next to every result, stores the exact input of each study, and turns a missing fact (how the part is held, where the heat leaves) into a concrete question instead of an invisible guess.
+Maxwell records the problem definition and assumptions with each saved calculation. Missing supports, heat paths or material properties needed for the calculation can produce questions.
 
 ## What it does
 
-- **Problem model** (JSON, SI units, °C): rectangular profile with uniform thickness; rectangular regions that change material, are void (openings), carry a heat source (`power` W or `q` W/m³) or a face convection; edge segments with temperature, convection (`h`, `t_inf`), heat flux, clamped/roller supports, total forces or pressure; gravity; probes; requirements (`max_temperature`, `region_avg_temperature:<id>`, `max_displacement`, `max_von_mises`, `safety_factor`, `mass`, probe quantities).
-- **Solver**: six-node triangles (T6) on a grid that passes exactly through every region edge and boundary segment; exact degree-4 integration; sparse direct solve. Output: temperature or displacement/von Mises fields, extremes and where they occur, region means, probe values, mass, safety factor against yield, **energy balance** (sources and fluxes in = convection and fixed-temperature heat out) and **force equilibrium** (applied loads + reactions).
+- **Problem model** (JSON, SI units, °C): rectangular profile with uniform thickness and rectangular regions for different materials, openings, heat sources (`power` W or `q` W/m³) or face convection. Face convection can also cover the whole plate. Thermal edges support fixed temperature, convection (`h`, `t_inf`), flux and insulation. Elastic edges support clamps, rollers (`fixed` with `dofs` set to `x` or `y`), total forces, pressure and free edges. The model also accepts gravity, probes and minimum or maximum requirements for quantities such as `max_temperature`, `region_avg_temperature:<id>`, `max_displacement`, `max_von_mises`, `safety_factor`, `mass` and probe values.
+- **Solver** uses six-node triangles (T6) on a grid aligned to region edges and boundary segments, degree-4 integration and a sparse direct solve. Thermal results include temperature extremes and positions, region means and an **energy balance**. Elastic results include peak displacement and von Mises stress with positions, **force equilibrium**, and mass and a yield safety factor when defined. Both include probe values. Field maps are available for solves with up to 30,000 elements.
 - **Missing data become questions**: a part (or a separate piece of it) that can still move as a rigid body, a body with no heat path, a material without the property the physics needs → `needs-input` with the question to ask.
-- **Analytical references**: cantilever beam (bending + Timoshenko shear, mid-span bending stress), uniformly heated square plate (double Fourier series), wall with fixed temperature and convection (thermal resistances). Each also changes one condition and checks the response (double the load → double the deflection).
-- **Mesh refinement study**: values at ×1, ×2, ×4, observed order, Richardson extrapolation, estimated error, and an explicit warning when a peak keeps growing (re-entrant corners and clamped-edge ends are singular: their stress is not a material prediction).
+- **Analytical references** cover a cantilever beam (bending plus Timoshenko shear, mid-span bending stress), a uniformly heated square plate (double Fourier series) and a wall with fixed temperature and convection (thermal resistances). The beam and plate also test the response to a doubled load or heat source.
+- **Mesh refinement study** uses ×1, ×2 and ×4 by default and reports changes between meshes. When the last three levels use the same refinement ratio, it reports convergence status and, for monotonically converging results, observed order, Richardson extrapolation and estimated error. Non-convergence can indicate a singular point or a mesh that is still too coarse.
 - **Variant comparison**: `{name, changes: {dotted.path: value}}`; list items are addressed by id or label (`regions.vent.x0`, `boundary.equipment.fy`). Verdicts against the requirements.
-- **Design search (inverse design)**: 1–3 parameters with physical meaning, an objective, requirements; grid search on a coarse mesh, then the best feasible candidates are re-solved on a finer mesh **and on held-out load cases that took no part in the search**; returns the accepted recommendation and the feasible trade-off frontier, not a single "perfect" design.
-- **Geometry from Vulcan's Hoard**: a constant-thickness STL (a Vulcan model id fetched from its local API, or an uploaded file) becomes the profile; openings become void regions at a stated resolution; volume agreement and through-thickness consistency are reported, and parts whose section changes through the thickness are refused.
-- **Refusals instead of guesses**: a body with no path for heat to leave asks where it leaves instead of returning an arbitrary zero; a safety factor needs the yield strength of every material; refinement levels must strictly increase; imported profiles with blind pockets, floors or tapered walls are refused.
-- **Records**: every solve and study is saved with its exact input, output and assumptions (`data/records`).
+- **Design search (inverse design)** takes 1–3 parameters, an objective and requirements. It ranks feasible candidates on the search mesh and rechecks finalists on a finer mesh by default, including any supplied held-out load cases. A recommendation is available when a finalist passes all checks. The trade-off frontier, when a second quantity is available, uses candidates that meet the requirements on the search mesh.
+- **Geometry from Vulcan's Hoard** or an STL upload can replace a problem's profile while retaining its physics, materials, conditions and non-void regions. The importer converts openings into void regions at a reported sampling resolution and reports volume difference and through-thickness consistency.
+- **Input checks** ask where heat leaves an unanchored body and request missing yield strengths when a safety-factor requirement is present. Refinement levels must increase and produce finer meshes. STL import checks for straight extrusion and rejects blind pockets, floors and tapered walls.
+- **Records** save completed solves, mesh studies, variant comparisons, design searches and reference runs as JSON under `data/records` by default. They store the calculation input and compact output with the assumptions where applicable. Solve records omit field arrays.
 
-Worked examples included: *which vent layout keeps a board with two heat sources under 85 °C* (the right-hand vent fails), and *a bracket compared in steel and aluminium at three thicknesses*, plus a search that rejects the lightest bracket because it breaks under a 25 % heavier held-out load.
+Worked examples include vent layouts for a board with two heat sources and an 85 °C maximum temperature requirement (the right-hand vent fails), and a bracket compared in steel and aluminium at three thicknesses. The bracket search rejects its lightest finalist in the held-out checks, which include a 25 % heavier load.
 
 ## Run
 
@@ -36,38 +36,46 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-Web page at `/`: problem editor, field map (temperature, displacement, von Mises, exaggerated deformed shape), summary with balances, requirements, probes and assumptions; refinement, comparison and search tables; references; records.
+For app-only installation, use `pip install -e .` in the virtual environment. The `test` extra adds the test dependencies. Pass `--port <port>` to `python -m maxwell` to change the loopback port.
+
+Set `MAXWELL_DATA` to change the data directory used by the web app and the study tools. Set `VULCAN_URL` to point model imports at another base URL (default `http://127.0.0.1:5186`).
+
+The web workbench at `/` is in English. It provides a JSON editor with worked examples and input checks, STL import by file or model ID, field maps and an exaggerated deformed shape for elastic solves, result summaries, requirements, probes, assumptions, study tables, reference checks and links to saved record JSON.
 
 ## HTTP API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | `{service: "maxwell-hoard"}` |
+| GET | `/api/health` | Service name (`maxwell-hoard`) and version |
 | GET | `/api/materials` | nominal material library |
 | GET | `/api/examples`, `/api/examples/{id}` | worked commissions |
-| POST | `/api/check` | validate, questions for missing data |
+| POST | `/api/check` | Validate a raw problem or `{problem}` with a coarse solve that is never saved |
 | POST | `/api/solve` | `{problem, refine, field}` |
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
-| POST | `/api/search` | `{problem, parameters, objective, holdout, finalists, tradeoff}` |
-| POST | `/api/import` | `{model_id}` (Vulcan) or `{stl_base64}`, `problem`, `resolution_mm`, `thin_axis` |
-| GET/POST | `/api/references`, `/api/references/{case}` | list / verify analytical references |
+| POST | `/api/search` | `{problem, parameters, objective}` with optional `holdout`, `search_refine`, `check_refine`, `finalists` and `tradeoff` |
+| POST | `/api/import` | Give one of `model_id` (Vulcan) or `stl_base64`. Optional `problem`, `resolution_mm` and `thin_axis`, plus `units` (`mm`, `m`, `in`) and `name` for uploads |
+| GET | `/api/references` | List analytical reference cases |
+| POST | `/api/references/{case}` | Run a reference with optional `refine` query parameter |
 | GET | `/api/records`, `/api/records/{id}` | saved studies |
 
-Invalid or incomplete problems answer 422 with `{status, error, questions}`.
+`/api/check` returns its diagnosis in the response body with HTTP 200. For computation and import endpoints, problem errors return HTTP 422 with `{status, error, questions}` under `detail`. Schema errors use the framework’s validation detail.
+
+For STL uploads with `units` other than `mm`, the importer interprets the `resolution_mm` value in the STL coordinate units.
 
 ## Limits
 
 - Two-dimensional: plane stress for elasticity, in-plane conduction for heat (with optional face convection for boards and plates). No 3D solids, fluids, radiation (other than inside a convection coefficient), contact, buckling, plasticity, fatigue, transient or temperature-dependent properties.
 - Geometry is rectangles (exact) or a stepped approximation of an imported profile; curved openings raise local peak stresses.
 - Material values are nominal datasheet figures; confirm them for real parts. A convergent solver can still solve the wrong problem: the conditions are the engineer's responsibility, which is why they are always shown.
-- Pure Python (NumPy/SciPy, BSD licences); no external meshing or solver binaries.
 
 ## Connection with Faustus and Hoard Hub
 
-`faustus-plugin.json` registers the app as a Faustus plugin. The Hub starts the web application explicitly, on a port that adapts if the default is taken. Faustus gets a panel that shows the current problem, its variants and the search draft (including incomplete JSON) together with the last operation, its exact input and its compact result; the conversation, model and tools stay in Faustus.
+`faustus-plugin.json` registers Maxwell as a Faustus plugin. It declares an explicit web launch with an adaptable port. The Faustus button opens the shared panel with the current problem, variants and search draft (including incomplete JSON), plus the last operation, its exact request body and compact result. The conversation, model and tools stay in Faustus.
 
-MCP (stdio, `python -m maxwell.mcp_server`) exposes ten tools and starts no HTTP application. Listing tools solves nothing and writes nothing.
+The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` and `/api/copilot/launcher.js`. Use `MAXWELL_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL` to select the preferred Faustus address. Use `HOARD_FAUSTUS_TOKEN` when the Faustus connection requires a token, and `HOARD_HUB_URL` to set the Hub address for fallback discovery.
+
+MCP (stdio, `python -m maxwell.mcp_server`) exposes ten Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
 
 | Group | Tools |
 | --- | --- |
@@ -76,22 +84,24 @@ MCP (stdio, `python -m maxwell.mcp_server`) exposes ten tools and starts no HTTP
 | References and geometry | `maxwell_verify_reference`, `maxwell_import_geometry` |
 | Records | `maxwell_records` |
 
-The app also carries procedures from the family's skill library for connecting agents (`plate-thermal-stress-check`, `measured-improvement`, `verification-loop`). They are named in what an agent reads on connecting, read with `skills_list` and `skill_read`, searched and assigned with `skills_library` and `skills_assign`, and offered as prompts. They are chosen on the skills page (`/api/agent/skills/page`) or in the Hub's Skills tab.
+`maxwell_solve` returns a compact result and record ID for a completed solve. `maxwell_import_geometry` accepts a model ID or a local `stl_path`. `maxwell_records` lists studies or reads a record by ID.
+
+The manifest requests `plate-thermal-stress-check`, `measured-improvement` and `verification-loop` from the family's skill library. When a local shelf is available to the MCP server, it exposes `skills_list`, `skill_read`, `skills_library`, `skills_assign` and `skill-<slug>` prompts. The bridge reads the shelf under `MAXWELL_DATA_DIR` if set (default `data` next to the manifest) and can be disabled with `HOARD_SKILLS=0`. Manage the selection in the Hub's Skills tab.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `maxwell/fem.py`, `model.py` | Finite-element solver and problem model |
-| `maxwell/studies.py`, `service.py` | Refinement, comparison, design search and records |
+| `maxwell/fem.py`, `maxwell/model.py` | Finite-element solver and problem model |
+| `maxwell/studies.py`, `maxwell/service.py` | Refinement, comparison, design search and records |
 | `maxwell/geometry_import.py` | STL profile import |
-| `maxwell/app.py`, `static/` | HTTP API and web page |
+| `maxwell/app.py`, `maxwell/static/` | HTTP API and web page |
 | `maxwell/mcp_server.py` | MCP server |
 | `maxwell/hoard_link/` | Shared Hoard family code |
 | `tests/` | Test suite |
-| `data/records/` | Saved studies |
+| `data/records/` | Default directory for saved studies |
 | `docs/` | Research notes (Spanish) |
 
 ## Credits
 
-Pure Python on NumPy and SciPy (BSD licences); no external meshing or solver binaries.
+The solver uses NumPy and SciPy (BSD licences). Maxwell runs without separate meshing or solver programs.

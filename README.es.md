@@ -6,24 +6,24 @@ Ingeniería física local para piezas planas: conducción térmica estacionaria 
 
 ## Qué es
 
-Maxwell's Hoard resuelve en tu propio PC problemas de ingeniería física de piezas planas: **conducción térmica estacionaria** y **elasticidad lineal en tensión plana**, con elementos finitos cuadráticos, todas las condiciones a la vista, cada resultado comprobado contra un balance y un solver en el que solo se confía hasta donde pasan sus referencias analíticas.
+Maxwell's Hoard resuelve en local problemas de **conducción térmica estacionaria** y **elasticidad lineal en tensión plana** para piezas planas, con elementos finitos cuadráticos. Informa del balance de energía o del equilibrio de fuerzas de cada cálculo e incluye casos de referencia analíticos para comprobar el solver.
 
-Maxwell guarda junto a cada resultado la geometría, materiales, apoyos, cargas, fuentes de calor, malla e hipótesis; almacena la entrada exacta de cada estudio y convierte el dato que falta (cómo se sujeta la pieza, por dónde sale el calor) en una pregunta concreta en vez de un supuesto invisible.
+Maxwell registra la definición del problema y las hipótesis con cada cálculo guardado. Si faltan apoyos, vías de salida del calor o propiedades necesarias del material, puede devolver preguntas.
 
 ## Qué hace
 
-- **Modelo del problema** (JSON, SI, °C): perfil rectangular con espesor uniforme; regiones rectangulares que cambian de material, son huecos, llevan una fuente de calor (`power` W o `q` W/m³) o convección en caras; tramos de borde con temperatura, convección (`h`, `t_inf`), flujo de calor, empotramiento o apoyo deslizante, fuerzas totales o presión; gravedad; sondas; requisitos (`max_temperature`, `region_avg_temperature:<id>`, `max_displacement`, `max_von_mises`, `safety_factor`, `mass`, magnitudes de sondas).
-- **Solver**: triángulos de seis nodos (T6) sobre una rejilla que pasa exactamente por cada borde de región y tramo de contorno; integración exacta de grado 4; resolución dispersa directa. Devuelve campos de temperatura o de desplazamiento y von Mises, extremos y dónde ocurren, medias por región, sondas, masa, factor de seguridad frente a fluencia, **balance de energía** (fuentes y flujos de entrada = calor que sale por convección y por temperatura fija) y **equilibrio de fuerzas** (cargas aplicadas + reacciones).
+- **Modelo del problema** (JSON, SI, °C): perfil rectangular con espesor uniforme y regiones rectangulares para distintos materiales, huecos, fuentes de calor (`power` en W o `q` en W/m³) o convección en caras. La convección en caras también puede abarcar toda la placa. Los bordes térmicos admiten temperatura fija, convección (`h`, `t_inf`), flujo y aislamiento. Los bordes elásticos admiten empotramientos, apoyos deslizantes (`fixed` con `dofs` igual a `x` o `y`), fuerzas totales, presión y bordes libres. El modelo también admite gravedad, sondas y requisitos con mínimos o máximos para magnitudes como `max_temperature`, `region_avg_temperature:<id>`, `max_displacement`, `max_von_mises`, `safety_factor`, `mass` y valores de sondas.
+- **Solver** con triángulos de seis nodos (T6) sobre una rejilla alineada con los bordes de región y tramos de contorno, integración de grado 4 y resolución dispersa directa. El cálculo térmico devuelve temperaturas extremas y sus posiciones, medias por región y **balance de energía**. El cálculo elástico devuelve máximos y posiciones de desplazamiento y tensión de von Mises, **equilibrio de fuerzas**, y masa y factor de seguridad frente al límite elástico cuando están definidos. Ambos devuelven valores de sondas. Los mapas de campo están disponibles en cálculos de hasta 30 000 elementos.
 - **Datos que faltan → preguntas**: pieza (o trozo separado) que aún puede moverse como sólido rígido, cuerpo sin salida de calor, material sin la propiedad que la física necesita; el resultado es `needs-input` con la pregunta que hay que hacer.
-- **Referencias analíticas**: viga en voladizo (flexión + cortante de Timoshenko, tensión de flexión a media luz), placa cuadrada calentada uniformemente (serie de Fourier doble), pared con temperatura fija y convección (resistencias térmicas). Cada una cambia además una condición y comprueba la respuesta (doble carga → doble flecha).
-- **Estudio de refinamiento de malla**: valores en ×1, ×2, ×4, orden observado, extrapolación de Richardson, error estimado y aviso explícito cuando un pico sigue creciendo (las esquinas entrantes y los extremos de empotramiento son singulares: su tensión no es una predicción del material).
+- **Referencias analíticas** para una viga en voladizo (flexión más cortante de Timoshenko, tensión de flexión a media luz), una placa cuadrada calentada uniformemente (serie de Fourier doble) y una pared con temperatura fija y convección (resistencias térmicas). La viga y la placa también comprueban la respuesta al duplicar la carga o la fuente de calor.
+- **Estudio de refinamiento de malla** con niveles ×1, ×2 y ×4 por defecto y cambios entre mallas. Si los tres últimos niveles tienen la misma razón de refinamiento, informa del estado de convergencia y, si el resultado converge de forma monótona, del orden observado, la extrapolación de Richardson y el error estimado. La falta de convergencia puede indicar un punto singular o una malla aún demasiado gruesa.
 - **Comparación de variantes**: `{name, changes: {ruta.con.puntos: valor}}`; los elementos de lista se direccionan por id o etiqueta (`regions.vent.x0`, `boundary.equipment.fy`). Veredictos frente a los requisitos.
-- **Diseño inverso**: 1–3 parámetros con significado físico, un objetivo y requisitos; búsqueda en rejilla sobre malla gruesa y revalidación de los mejores candidatos en malla fina **y en casos de carga reservados que no participaron en la búsqueda**; devuelve la recomendación aceptada y la frontera de compromisos factibles, no un único diseño «perfecto».
-- **Geometría de Vulcan's Hoard**: un STL de espesor constante (por id de modelo, leído de la API local de Vulcan, o subido) se convierte en el perfil; los huecos pasan a regiones vacías con una resolución declarada; se informa de la concordancia de volumen y de la coherencia en el espesor, y se rechazan piezas cuya sección cambia a lo largo del espesor.
-- **Rechazos en lugar de suposiciones**: un cuerpo sin camino de salida para el calor pregunta por dónde sale en vez de devolver un cero arbitrario; un factor de seguridad exige el límite elástico de todos los materiales; los niveles de refinamiento deben crecer estrictamente; se rechazan perfiles importados con cajeados ciegos, fondos o paredes cónicas.
-- **Registros**: cada cálculo y estudio se guarda con su entrada exacta, salida e hipótesis (`data/records`).
+- **Diseño inverso** con 1–3 parámetros, un objetivo y requisitos. Ordena los candidatos factibles en la malla de búsqueda y comprueba los finalistas en una malla más fina por defecto, con los casos de carga reservados que se hayan indicado. Hay una recomendación si un finalista supera todas las comprobaciones. La frontera de compromisos, cuando hay una segunda magnitud, usa los candidatos que cumplen los requisitos en la malla de búsqueda.
+- **Geometría de Vulcan's Hoard** o de un archivo STL subido. La importación sustituye el perfil y conserva la física, los materiales, las condiciones y las regiones con material del problema. Convierte las aberturas en regiones vacías a una resolución de muestreo que figura en el informe, junto con la diferencia de volumen y la coherencia a través del espesor.
+- **Comprobaciones de entrada** que preguntan por dónde sale el calor de un cuerpo sin salida térmica y por el límite elástico de los materiales cuando lo exige un requisito de factor de seguridad. Los niveles de refinamiento deben crecer y producir mallas más finas. La importación STL comprueba que la extrusión sea recta y rechaza cajeados ciegos, fondos y paredes cónicas.
+- **Registros** de cálculos, refinamientos, variantes, búsquedas y verificaciones de referencias completados. Se guardan en JSON en `data/records` por defecto, con los datos de entrada del cálculo y la salida resumida, incluidas las hipótesis cuando proceden. Los registros de cálculo omiten los mapas de campo.
 
-Ejemplos incluidos: qué disposición de ventilación mantiene bajo 85 °C una placa con dos fuentes de calor (la de la derecha falla), un soporte comparado en acero y aluminio con tres espesores, y una búsqueda que descarta el soporte más ligero porque se rompe con un caso reservado con un 25 % más de carga.
+Los ejemplos incluyen disposiciones de ventilación para una placa con dos fuentes de calor y un límite de 85 °C (la ventilación de la derecha falla), y un soporte comparado en acero y aluminio con tres espesores. La búsqueda del soporte descarta el finalista más ligero en las comprobaciones reservadas, que incluyen un 25 % más de carga.
 
 ## Cómo ejecutarlo
 
@@ -36,25 +36,32 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-La página web (`/`) ofrece editor del problema, mapa de campos (temperatura, desplazamiento, von Mises, deformada exagerada), resumen con balances, requisitos, sondas e hipótesis; tablas de refinamiento, comparación y búsqueda; referencias; y registros.
+Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno virtual. El extra `test` añade las dependencias de las pruebas. Pasa `--port <puerto>` a `python -m maxwell` para cambiar el puerto local.
+
+Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
+
+La interfaz web (`/`) está en inglés. Incluye un editor de JSON con ejemplos y comprobación de entradas, importación de STL por archivo o ID de modelo, mapas de campo y deformada exagerada para cálculos elásticos, resúmenes, requisitos, sondas, hipótesis, tablas de estudios, verificación de referencias y enlaces al JSON de los registros.
 
 ## API HTTP
 
 | Método | Ruta | Para qué |
 | --- | --- | --- |
-| GET | `/api/health` | `{service: "maxwell-hoard"}` |
+| GET | `/api/health` | Nombre del servicio (`maxwell-hoard`) y versión |
 | GET | `/api/materials` | biblioteca de materiales nominales |
 | GET | `/api/examples`, `/api/examples/{id}` | ejemplos resueltos |
-| POST | `/api/check` | valida y devuelve preguntas por los datos que faltan |
+| POST | `/api/check` | Valida un problema directamente o dentro de `{problem}` con un cálculo en malla gruesa que no se guarda |
 | POST | `/api/solve` | `{problem, refine, field}` |
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
-| POST | `/api/search` | `{problem, parameters, objective, holdout, finalists, tradeoff}` |
-| POST | `/api/import` | `{model_id}` (Vulcan) o `{stl_base64}`, `problem`, `resolution_mm`, `thin_axis` |
-| GET/POST | `/api/references`, `/api/references/{case}` | lista y verificación de referencias analíticas |
+| POST | `/api/search` | `{problem, parameters, objective}` con `holdout`, `search_refine`, `check_refine`, `finalists` y `tradeoff` opcionales |
+| POST | `/api/import` | Indica uno de `model_id` (Vulcan) o `stl_base64`. Admite `problem`, `resolution_mm` y `thin_axis` opcionales, y `units` (`mm`, `m`, `in`) y `name` al subir un archivo |
+| GET | `/api/references` | Lista los casos de referencia analíticos |
+| POST | `/api/references/{case}` | Ejecuta una referencia con el parámetro de consulta `refine` opcional |
 | GET | `/api/records`, `/api/records/{id}` | estudios guardados |
 
-Los problemas inválidos o incompletos responden 422 con `{status, error, questions}`.
+`/api/check` devuelve el diagnóstico en el cuerpo de la respuesta con HTTP 200. En las rutas de cálculo e importación, los errores de problema devuelven HTTP 422 con `{status, error, questions}` dentro de `detail`. Los errores de esquema usan el detalle de validación del framework.
+
+Al subir un STL con `units` distinto de `mm`, la importación interpreta el valor de `resolution_mm` en las unidades de las coordenadas del STL.
 
 ## Límites
 
@@ -64,9 +71,11 @@ Los problemas inválidos o incompletos responden 422 con `{status, error, questi
 
 ## Conexión con Faustus y Hoard Hub
 
-`faustus-plugin.json` registra la app como plugin de Faustus. El Hub arranca la aplicación web de forma explícita, en un puerto que se adapta si el predeterminado está ocupado. Faustus recibe un panel con el problema actual, sus variantes y el borrador de búsqueda (incluido JSON incompleto) junto con la última operación, su entrada exacta y su resultado compacto; la conversación, el modelo y las herramientas se quedan en Faustus.
+`faustus-plugin.json` registra Maxwell como plugin de Faustus. Declara un arranque explícito de la web con un puerto adaptable. El botón de Faustus abre el panel compartido con el problema actual, las variantes y el borrador de búsqueda (incluido JSON incompleto), junto con la última operación, el cuerpo exacto de la petición y su resultado resumido. La conversación, el modelo y las herramientas se quedan en Faustus.
 
-MCP (stdio, `python -m maxwell.mcp_server`) expone diez herramientas y no arranca ninguna aplicación HTTP. Listar herramientas no resuelve ni escribe nada.
+El panel usa `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` y `/api/copilot/launcher.js`. Usa `MAXWELL_FAUSTUS_URL` o la variable compartida `HOARD_FAUSTUS_URL` para indicar la dirección preferida de Faustus. Usa `HOARD_FAUSTUS_TOKEN` si la conexión a Faustus requiere un token y `HOARD_HUB_URL` para indicar la dirección del Hub para la detección alternativa.
+
+MCP (stdio, `python -m maxwell.mcp_server`) expone diez herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
 
 | Grupo | Herramientas |
 | --- | --- |
@@ -75,22 +84,24 @@ MCP (stdio, `python -m maxwell.mcp_server`) expone diez herramientas y no arranc
 | Referencias y geometría | `maxwell_verify_reference`, `maxwell_import_geometry` |
 | Registros | `maxwell_records` |
 
-La app lleva además procedimientos de la biblioteca de skills de la familia para los agentes que se conectan (`plate-thermal-stress-check`, `measured-improvement`, `verification-loop`). Aparecen en lo que el agente lee al conectarse, se leen con `skills_list` y `skill_read`, se buscan y asignan con `skills_library` y `skills_assign`, y se ofrecen como prompts. Se eligen en la página de skills (`/api/agent/skills/page`) o en la pestaña Skills del Hub.
+`maxwell_solve` devuelve un resultado resumido y el ID del registro al completar un cálculo. `maxwell_import_geometry` admite un ID de modelo o un `stl_path` local. `maxwell_records` lista estudios o lee un registro por ID.
+
+El manifiesto solicita `plate-thermal-stress-check`, `measured-improvement` y `verification-loop` a la biblioteca de skills de la familia. Cuando el servidor MCP tiene una colección local disponible, expone `skills_list`, `skill_read`, `skills_library`, `skills_assign` y prompts `skill-<slug>`. El puente lee la colección en `MAXWELL_DATA_DIR` si está definida (por defecto, `data` junto al manifiesto) y se puede desactivar con `HOARD_SKILLS=0`. La selección se gestiona en la pestaña Skills del Hub.
 
 ## Estructura del proyecto
 
 | Ruta | Contenido |
 | --- | --- |
-| `maxwell/fem.py`, `model.py` | Solver de elementos finitos y modelo del problema |
-| `maxwell/studies.py`, `service.py` | Refinamiento, comparación, diseño inverso y registros |
+| `maxwell/fem.py`, `maxwell/model.py` | Solver de elementos finitos y modelo del problema |
+| `maxwell/studies.py`, `maxwell/service.py` | Refinamiento, comparación, diseño inverso y registros |
 | `maxwell/geometry_import.py` | Importación de perfiles STL |
-| `maxwell/app.py`, `static/` | API HTTP y página web |
+| `maxwell/app.py`, `maxwell/static/` | API HTTP y página web |
 | `maxwell/mcp_server.py` | Servidor MCP |
 | `maxwell/hoard_link/` | Código compartido de la familia Hoard |
 | `tests/` | Pruebas |
-| `data/records/` | Estudios guardados |
+| `data/records/` | Directorio por defecto de los estudios guardados |
 | `docs/` | Notas de investigación (en español) |
 
 ## Créditos
 
-Python puro sobre NumPy y SciPy (licencias BSD); sin binarios externos de mallado ni de cálculo.
+El solver usa NumPy y SciPy (licencias BSD). Maxwell funciona sin programas de mallado o cálculo separados.
