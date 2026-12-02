@@ -69,3 +69,27 @@ def test_replacing_part_of_the_void_restores_the_conflict():
     result = service.solve(problem, save=False, field=False)
     assert result["status"] == "needs-input"
     assert "overlap" in result["error"] and result["questions"]
+
+
+def test_http_temperature_conflict_uses_the_preferred_language(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    from maxwell.app import app
+    problem = _notched_wall()
+    problem["regions"] = []
+    with TestClient(app) as client:
+        for path, status in (("/api/check", 200), ("/api/solve", 422)):
+            for language, overlap, question in (
+                ("en-GB", "overlap on the left edge", "Which temperature"),
+                ("en;q=0.4, es-ES;q=0.9", "se solapan en el borde izquierdo", "¿Qué temperatura"),
+                ("fr-FR, es;q=0, en;q=0.1", "overlap on the left edge", "Which temperature"),
+            ):
+                response = client.post(path, json={"problem": problem}, headers={"Accept-Language": language})
+                assert response.status_code == status
+                payload = response.json()
+                detail = payload.get("detail", payload)
+                assert detail["status"] == "needs-input"
+                assert overlap in detail["error"]
+                assert all(label in detail["error"] for label in ("cold", "hot", "20 °C", "80 °C"))
+                assert detail["questions"][0].startswith(question)
+    assert not (tmp_path / "records").exists()

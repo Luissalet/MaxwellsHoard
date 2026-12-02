@@ -16,6 +16,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 from scipy.sparse.csgraph import connected_components
 
+from .localization import temperature_conflict
 from .model import LIMITS, ProblemError, resolve_material, validate
 
 # Dunavant degree-4 rule on the reference triangle (weights sum to 1).
@@ -286,11 +287,7 @@ def solve_thermal(p, mesh):
             if b["type"] == "temperature":
                 previous = fixed_segments.setdefault(tuple(ids), b)
                 if previous["value"] != b["value"]:
-                    raise ProblemError(
-                        f"temperature conditions '{previous['label']}' ({previous['value']:g} °C) and "
-                        f"'{b['label']}' ({b['value']:g} °C) overlap on the {b['edge']} edge",
-                        [f"Which temperature should apply on the overlapping segment of the {b['edge']} edge?"],
-                    )
+                    raise temperature_conflict(previous, b)
                 fixed.extend(ids)
                 vals.extend([b["value"]] * 3)
                 continue

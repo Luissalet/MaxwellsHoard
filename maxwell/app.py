@@ -5,18 +5,28 @@ import pathlib
 import os
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import service
 from .hoard_link.copilot import install_copilot
+from .localization import preferred_language, request_language
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
 app = FastAPI(title="Maxwell's Hoard", version=service.VERSION)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 install_copilot(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")), app_name="Maxwell's Hoard")
+
+
+@app.middleware("http")
+async def select_request_language(request: Request, call_next):
+    token = request_language.set(preferred_language(request.headers.get("Accept-Language", "")))
+    try:
+        return await call_next(request)
+    finally:
+        request_language.reset(token)
 
 
 class SolveIn(BaseModel):
