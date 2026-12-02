@@ -195,6 +195,8 @@ def _values(param):
         lo, hi, steps = float(param["min"]), float(param["max"]), int(param.get("steps", 5))
         if steps < 2 or hi <= lo:
             raise ProblemError(f"parameter {param.get('path')}: need min < max and steps >= 2")
+        if steps > MAX_RUNS:
+            raise ProblemError(f"{steps} combinations exceed the limit of {MAX_RUNS}; use fewer steps")
         vals = list(np.linspace(lo, hi, steps))
     if not vals:
         raise ProblemError(f"parameter {param.get('path')} has no values")
@@ -234,12 +236,12 @@ def design_search(problem: dict, parameters: list[dict], objective: dict, holdou
     if not obj_q:
         raise ProblemError("objective.quantity is missing", ["What should the search minimise or maximise (for example mass or max_temperature)?"])
     grids = [_values(prm) for prm in parameters]
-    combos = list(itertools.product(*grids))
-    if len(combos) > MAX_RUNS:
-        raise ProblemError(f"{len(combos)} combinations exceed the limit of {MAX_RUNS}; use fewer steps")
+    count = math.prod(map(len, grids))
+    if count > MAX_RUNS:
+        raise ProblemError(f"{count} combinations exceed the limit of {MAX_RUNS}; use fewer steps")
     tradeoff = tradeoff or next((r["quantity"] for r in p0["requirements"] if r["quantity"] != obj_q), None)
     rows = []
-    for i, combo in enumerate(combos):
+    for i, combo in enumerate(itertools.product(*grids)):
         changes = {prm["path"]: (float(v) if isinstance(v, (int, float, np.floating)) else v) for prm, v in zip(parameters, combo)}
         row = {"id": i, "changes": changes}
         try:
