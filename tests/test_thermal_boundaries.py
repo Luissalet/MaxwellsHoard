@@ -30,3 +30,42 @@ def test_touching_or_consistent_temperature_segments_can_be_solved(start_fractio
         {"edge": "left", "type": "temperature", "value": temperature, "from": height * start_fraction},
     ]
     assert service.solve(p, save=False, field=False)["status"] == "solved"
+
+
+def _notched_wall(reverse=False):
+    problem = studies.reference_cases()["convective_wall"]["problem"]
+    width = problem["domain"]["width"]
+    height = problem["domain"]["height"]
+    problem["regions"] = [
+        {"id": "notch", "void": True, "x0": 0, "x1": width / 4,
+         "y0": height * 0.4, "y1": height * 0.6}
+    ]
+    problem["boundary"] = [
+        {"edge": "left", "type": "temperature", "value": 20, "label": "cold", "to": height * 0.6},
+        {"edge": "left", "type": "temperature", "value": 80, "label": "hot", "from": height * 0.4},
+    ]
+    if reverse:
+        problem["boundary"].reverse()
+    return problem
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_temperature_overlap_entirely_in_a_void_can_be_solved(reverse):
+    problem = _notched_wall(reverse)
+    result = service.solve(problem, save=False, field=False)
+    assert result["status"] == "solved"
+    assert result["summary"]["min_temperature"] == pytest.approx(20)
+    assert result["summary"]["max_temperature"] == pytest.approx(80)
+    assert service.check(problem)["status"] == "valid"
+
+
+def test_replacing_part_of_the_void_restores_the_conflict():
+    problem = _notched_wall()
+    notch = problem["regions"][0]
+    problem["regions"].append({
+        **notch, "id": "insert", "void": False, "material": problem["material"],
+        "y1": (notch["y0"] + notch["y1"]) / 2,
+    })
+    result = service.solve(problem, save=False, field=False)
+    assert result["status"] == "needs-input"
+    assert "overlap" in result["error"] and result["questions"]

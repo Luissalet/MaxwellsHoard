@@ -276,17 +276,26 @@ def solve_thermal(p, mesh):
     K, _ = _assemble(mesh, ke, 1)
     f = _scatter(n, mesh.elems, _load_like(mesh, source * t + face_ht))
     fixed, vals = [], []
+    fixed_segments = {}
     edge_conv = []
     for b in p["boundary"]:
         edges = mesh.boundary_edges(b["edge"], b["from"], b["to"])
         if b["type"] != "insulated" and not edges:
             raise ProblemError(f"condition '{b['label']}' falls on a void part of the {b['edge']} edge")
         for ids, L in edges:
-            ids = np.array(ids)
             if b["type"] == "temperature":
-                fixed += list(ids)
-                vals += [b["value"]] * 3
-            elif b["type"] == "convection":
+                previous = fixed_segments.setdefault(tuple(ids), b)
+                if previous["value"] != b["value"]:
+                    raise ProblemError(
+                        f"temperature conditions '{previous['label']}' ({previous['value']:g} °C) and "
+                        f"'{b['label']}' ({b['value']:g} °C) overlap on the {b['edge']} edge",
+                        [f"Which temperature should apply on the overlapping segment of the {b['edge']} edge?"],
+                    )
+                fixed.extend(ids)
+                vals.extend([b["value"]] * 3)
+                continue
+            ids = np.array(ids)
+            if b["type"] == "convection":
                 K = K + sp.csr_matrix((b["h"] * t * L * EDGE_MASS.ravel(), (np.repeat(ids, 3), np.tile(ids, 3))), shape=K.shape)
                 f[ids] += b["h"] * t * b["t_inf"] * L * EDGE_LOAD
                 edge_conv.append((ids, L, b))
