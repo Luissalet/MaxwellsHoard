@@ -171,6 +171,16 @@ def validate(problem: dict) -> dict:
         bc = {"edge": edge, "from": a, "to": c, "type": typ, "label": b.get("label") or f"{typ}@{edge}"}
         if typ == "temperature":
             bc["value"] = _num(b.get("value"), f"boundary {i}.value")
+            for previous in bcs:
+                if (previous["type"] == "temperature" and previous["edge"] == edge
+                        and previous["value"] != bc["value"]
+                        and max(previous["from"], a, 0.0) < min(previous["to"], c, length)):
+                    first, second = previous["label"], bc["label"]
+                    raise ProblemError(
+                        f"temperature conditions '{first}' ({previous['value']:g} °C) and "
+                        f"'{second}' ({bc['value']:g} °C) overlap on the {edge} edge",
+                        [f"Which temperature should apply on the overlapping segment of the {edge} edge?"],
+                    )
         elif typ == "convection":
             bc["h"] = _num(b.get("h"), f"boundary {i}.h", positive=True)
             bc["t_inf"] = _num(b.get("t_inf"), f"boundary {i}.t_inf")
