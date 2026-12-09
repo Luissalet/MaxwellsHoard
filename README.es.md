@@ -75,6 +75,8 @@ Al subir un STL con `units` distinto de `mm`, la importación interpreta el valo
 
 El panel usa `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` y `/api/copilot/launcher.js`. Usa `MAXWELL_FAUSTUS_URL` o la variable compartida `HOARD_FAUSTUS_URL` para indicar la dirección preferida de Faustus. Usa `HOARD_FAUSTUS_TOKEN` si la conexión a Faustus requiere un token y `HOARD_HUB_URL` para indicar la dirección del Hub para la detección alternativa.
 
+**Abrir por dirección.** Cada registro guardado tiene la dirección `hoard://maxwell/record/<id>`. El bloque `x-family.open` del manifiesto la traduce a `/?record=<id>`, de modo que el Hub y las demás apps abren ese registro: la página lo muestra en la pestaña Records y carga su problema en el editor. Los identificadores de la pestaña Records enlazan a esa misma dirección, y un identificador desconocido se indica como tal. La app no consulta nada sobre un registro en la memoria de la familia.
+
 MCP (stdio, `python -m maxwell.mcp_server`) expone diez herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
 
 | Grupo | Herramientas |

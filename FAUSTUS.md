@@ -19,6 +19,8 @@ Correcciones1982/1985 y familia1987 integradas con la baseecosystem1935, sin rev
 
 La convección de coeficiente cero no fija temperatura. Un requisito de factor de seguridad pregunta por cualquier resistencia de material que falte; sin ese requisito se pueden calcular desplazamientos, pero el factor global queda indefinido. El refinamiento exige niveles crecientes y mallas distintas. El balance térmico sin flujo informa su resolución numérica. Los registros tienen IDs únicos y publicación atómica, preservando lectores deIDs anteriores.
 
+Cada registro guardado tiene la dirección `hoard://maxwell/record/<id>`; `x-family.open` la abre en `/?record=<id>` (pestaña Records con ese registro y su problema en el editor). Pruebas: `tests/test_open_uri.py`.
+
 ## No puede (todavía)
 - 3D, fluidos, radiación explícita, contacto, pandeo, plasticidad, fatiga, transitorios, propiedades dependientes de temperatura.
 - Geometría curva exacta (los perfiles importados se escalonan; picos de tensión junto a huecos curvos sobreestimados).

@@ -345,9 +345,33 @@ async function loadRefs() {
       `<p class="${v.ok ? 'ok' : 'bad'}">${v.ok ? 'Reference passes' : 'Reference fails'}</p>`;
   })));
 }
+// One saved record, opened by address: /?record=<id> (the page the family's hoard://maxwell/record/<id> links resolve to).
+let openedRecord = null;
+const recordHref = (id) => '/?record=' + encodeURIComponent(id);
+function recordCard(rec) {
+  const out = rec.output || {};
+  const facts = [['kind', rec.kind], ['saved', rec.created], ['physics', out.physics], ['verdict', out.verdict]].filter(([, v]) => v !== undefined && v !== null);
+  return `<div id="record-open" data-record="${esc(rec.id)}"><h3>Record: ${esc(rec.name || rec.kind)}</h3>
+    <p class="muted"><code>${esc(rec.id)}</code> &middot; ${facts.map(([k, v]) => `${k} ${esc(v)}`).join(' &middot; ')} &middot; <a style="color:var(--hoard-accent)" target="_blank" href="/api/records/${encodeURIComponent(rec.id)}">JSON</a></p>
+    ${rec.input?.problem ? '<p class="muted">Its problem is loaded in the editor on the left; press Solve to see the field again.</p>' : ''}</div>`;
+}
+async function openRecord(id) {
+  tab('records');
+  try {
+    const rec = await api('/api/records/' + encodeURIComponent(id));
+    openedRecord = rec;
+    if (rec.input?.problem) $('#problem').value = JSON.stringify(rec.input.problem, null, 2);
+    if (Array.isArray(rec.input?.variants)) $('#variants').value = JSON.stringify(rec.input.variants, null, 2);
+    setStatus('Record ' + rec.id + ' opened.', 'ok');
+  } catch (e) {
+    openedRecord = { missing: id };
+  }
+  await loadRecords();
+}
 async function loadRecords() {
   const recs = await api('/api/records?limit=60');
-  $('#pane-records').innerHTML = recs.length ? `<table><tr><th>when</th><th>kind</th><th>name</th><th>id</th></tr>${recs.map((r) => `<tr><td>${esc(r.created)}</td><td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td><a href="/api/records/${encodeURIComponent(r.id)}" target="_blank" style="color:var(--hoard-accent)"><code>${esc(r.id)}</code></a></td></tr>`).join('')}</table>` : '<p class="muted">No saved studies yet.</p>';
+  const head = !openedRecord ? '' : openedRecord.missing ? `<p id="record-open" class="bad">No saved record with id <code>${esc(openedRecord.missing)}</code>.</p>` : recordCard(openedRecord);
+  $('#pane-records').innerHTML = head + (recs.length ? `<table><tr><th>when</th><th>kind</th><th>name</th><th>id</th></tr>${recs.map((r) => `<tr><td>${esc(r.created)}</td><td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td><a href="${recordHref(r.id)}" style="color:var(--hoard-accent)"><code>${esc(r.id)}</code></a></td></tr>`).join('')}</table>` : '<p class="muted">No saved studies yet.</p>');
 }
 window.hoardCopilot = {
   context: async () => ({
@@ -357,7 +381,8 @@ window.hoardCopilot = {
       last_operation: lastOperation && structuredClone(lastOperation) },
   }),
 };
-loadExamples().catch((e) => setStatus(e.message, 'bad'));
+const linkedRecord = new URLSearchParams(location.search).get('record');
+loadExamples().catch((e) => setStatus(e.message, 'bad')).then(() => linkedRecord && openRecord(linkedRecord)).catch((e) => setStatus(e.message, 'bad'));
 loadRefs().catch((e) => ($('#pane-refs').textContent = e.message));
 </script>
 </body>

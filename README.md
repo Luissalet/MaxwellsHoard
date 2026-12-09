@@ -75,6 +75,8 @@ For STL uploads with `units` other than `mm`, the importer interprets the `resol
 
 The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` and `/api/copilot/launcher.js`. Use `MAXWELL_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL` to select the preferred Faustus address. Use `HOARD_FAUSTUS_TOKEN` when the Faustus connection requires a token, and `HOARD_HUB_URL` to set the Hub address for fallback discovery.
 
+**Open by address.** A saved record has the address `hoard://maxwell/record/<id>`. The manifest's `x-family.open` maps it to `/?record=<id>`, so the Hub and the other apps open that record: the page shows it in the Records tab and loads its problem in the editor. Record ids in the Records tab link to the same address, and an unknown id says so. The app asks the family memory nothing about a record.
+
 MCP (stdio, `python -m maxwell.mcp_server`) exposes ten Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
 
 | Group | Tools |

@@ -65,6 +65,12 @@
   },
   "notes": "Integrated in main. Explicit startup only; MCP discovery starts no HTTP app. The canonical family copilot relays the conversation to Faustus; no separate model or loop.",
   "x-family": {
+    "open": [
+      {
+        "uri": "hoard://maxwell/record/{id}",
+        "path": "/?record={id}"
+      }
+    ],
     "isolated_instance": {
       "data_env": "MAXWELL_DATA",
       "argv": [
