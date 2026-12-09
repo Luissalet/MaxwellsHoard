@@ -1,0 +1,53 @@
+"""Compare scalar outputs of saved solves without running the solver."""
+
+from . import service
+
+METRICS = {
+    "thermal": (
+        ("min_temperature", "°C", "Minimum temperature", "Temperatura mínima"),
+        ("max_temperature", "°C", "Maximum temperature", "Temperatura máxima"),
+    ),
+    "elastic": (
+        ("max_displacement", "m", "Maximum displacement", "Desplazamiento máximo"),
+        ("max_von_mises", "Pa", "Peak von Mises stress", "Tensión máxima de von Mises"),
+        ("mass", "kg", "Mass", "Masa"),
+        ("safety_factor", "", "Yield safety factor", "Factor de seguridad frente al límite elástico"),
+    ),
+}
+
+
+def record_address(record_id: str) -> str:
+    from urllib.parse import quote
+
+    return f"hoard://maxwell/record/{quote(record_id, safe='')}"
+
+
+def descriptor(record: dict) -> dict:
+    return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
+            "uri": record_address(record["id"])}
+
+
+def compare_saved(base_id: str, candidate_id: str) -> dict:
+    base, candidate = service.record(base_id), service.record(candidate_id)
+    outputs = [record["output"] for record in (base, candidate)]
+    physics = outputs[0].get("physics")
+    if (base["kind"] != "solve" or candidate["kind"] != "solve"
+            or physics not in METRICS or physics != outputs[1].get("physics")):
+        raise ValueError("Select two saved solves with the same physics.")
+
+    before, after = (output.get("summary", {}) for output in outputs)
+    metrics = list(METRICS[physics])
+    if physics == "thermal":
+        common_regions = before.get("region_avg_temperature", {}).keys() & after.get("region_avg_temperature", {}).keys()
+        metrics.extend((f"region_avg_temperature:{key}", "°C", f"Mean in {key}", f"Media en {key}")
+                       for key in sorted(common_regions))
+        before, after = ({**summary, **{f"region_avg_temperature:{key}": value
+                                       for key, value in summary.get("region_avg_temperature", {}).items()}}
+                         for summary in (before, after))
+    rows = []
+    for key, unit, english, spanish in metrics:
+        first, second = before.get(key), after.get(key)
+        if first is not None and second is not None:
+            rows.append({"quantity": key, "unit": unit, "labels": {"en": english, "es": spanish},
+                         "base": first, "candidate": second, "delta": second - first})
+    return {"base": descriptor(base), "candidate": descriptor(candidate), "physics": physics, "metrics": rows}

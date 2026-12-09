@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from maxwell import service
+from maxwell.saved_studies_ui import install_saved_studies
+
+
+def test_compare_saved_solves_without_recomputing(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    first = service._save("solve", {"problem": {"name": "Baseline"}}, {
+        "physics": "thermal", "summary": {"max_temperature": 30, "region_avg_temperature": {"core": 25}},
+    })
+    second = service._save("solve", {"problem": {"name": "Candidate"}}, {
+        "physics": "thermal", "summary": {"max_temperature": 24, "region_avg_temperature": {"core": 23}},
+    })
+    elastic = service._save("solve", {"problem": {"name": "Different physics"}}, {
+        "physics": "elastic", "summary": {"max_displacement": 0.001},
+    })
+
+    app = FastAPI()
+    install_saved_studies(app)
+    client = TestClient(app)
+    params = {"base": first, "candidate": second}
+    response = client.get("/api/studies/compare", params=params)
+    assert response.status_code == 200
+    assert {row["quantity"]: (row["delta"], row["unit"]) for row in response.json()["metrics"]} == {
+        "max_temperature": (-6, "°C"), "region_avg_temperature:core": (-2, "°C"),
+    }
+    assert client.get("/api/studies/compare", params={**params, "candidate": elastic}).status_code == 422
+    response = client.get("/studies/compare", params=params, headers={"Accept-Language": "es"})
+    assert response.status_code == 200
+    assert "Temperatura máxima" in response.text and "-6 °C" in response.text
+    assert len(service.records()) == 3

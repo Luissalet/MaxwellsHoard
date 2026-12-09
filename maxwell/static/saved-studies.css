@@ -1,0 +1,21 @@
+.maxwell-saved { margin: 0; color: var(--hoard-text, #eee); background: var(--hoard-bg, #161619); font: 16px system-ui, sans-serif; color-scheme: dark; }
+.maxwell-saved a { color: var(--hoard-accent, #d9dc52); }
+.maxwell-saved header, .maxwell-saved main { max-width: 62rem; margin-inline: auto; padding: 1.25rem; }
+.maxwell-saved header, .saved-actions { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+.maxwell-saved main { padding-bottom: 5rem; }
+.maxwell-saved h1, .maxwell-saved code { overflow-wrap: anywhere; }
+.saved-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .75rem; align-items: end; }
+.saved-form label, .saved-form select { display: block; min-width: 0; width: 100%; }
+.saved-form select, .saved-form button { min-height: 2.75rem; padding: .5rem; font: inherit; }
+.saved-list { list-style: none; padding: 0; }
+.saved-list li { padding: .7rem 0; border-bottom: 1px solid #444; overflow-wrap: anywhere; }
+.saved-list small { display: block; margin-top: .2rem; }
+.saved-table { overflow-x: auto; }
+.saved-table table { width: 100%; border-collapse: collapse; }
+.saved-table th, .saved-table td { border-bottom: 1px solid #444; padding: .65rem; text-align: left; }
+.saved-metrics { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .5rem; max-width: 32rem; }
+.saved-metrics dd { margin: 0; }
+@media (max-width: 36rem) {
+  .saved-form { grid-template-columns: minmax(0, 1fr); }
+  .saved-table th, .saved-table td { padding: .4rem; }
+}
