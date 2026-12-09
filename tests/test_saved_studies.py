@@ -31,3 +31,24 @@ def test_compare_saved_solves_without_recomputing(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert "Temperatura máxima" in response.text and "-6 °C" in response.text
     assert len(service.records()) == 3
+
+
+
+def test_download_comparison_as_csv(tmp_path, monkeypatch):
+    import csv
+    import io
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    base, candidate = [service._save("solve", {}, {
+        "physics": "elastic", "summary": {"mass": value},
+    }) for value in (0.25, 0.125)]
+    app = FastAPI()
+    install_saved_studies(app)
+    response = TestClient(app).get("/api/studies/compare.csv", params={"base": base, "candidate": candidate})
+
+    assert response.status_code == 200
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert list(csv.DictReader(io.StringIO(response.text))) == [{
+        "quantity": "mass", "unit": "kg", "base": "0.25", "candidate": "0.125",
+        "delta": "-0.125", "base_id": base, "candidate_id": candidate,
+    }]

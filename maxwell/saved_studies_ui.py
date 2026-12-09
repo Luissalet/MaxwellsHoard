@@ -1,10 +1,12 @@
 """Saved-work pages installed by the application's normal HTTP launcher."""
 
+import csv
+import io
 from html import escape
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import service
 from .localization import preferred_language
@@ -101,6 +103,20 @@ def install_saved_studies(app: FastAPI) -> None:
     def saved_comparison_api(base: str, candidate: str):
         return comparison_data(base, candidate)
 
+    @app.get("/api/studies/compare.csv")
+    def saved_comparison_csv(base: str, candidate: str):
+        result = comparison_data(base, candidate)
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream)
+        keys = ("quantity", "unit", "base", "candidate", "delta")
+        writer.writerow((*keys, "base_id", "candidate_id"))
+        for row in result["metrics"]:
+            writer.writerow([*(row[key] for key in keys), base, candidate])
+        return Response(stream.getvalue(), media_type="text/csv", headers={
+            "Content-Disposition": 'attachment; filename="maxwell-comparison.csv"',
+            "Cache-Control": "no-store",
+        })
+
     @app.get("/studies/compare", include_in_schema=False)
     def saved_comparison(request: Request, base: str, candidate: str):
         lang = language(request)
@@ -125,7 +141,11 @@ def install_saved_studies(app: FastAPI) -> None:
             rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
         both = links([result["base"], result["candidate"]])
         table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
-        return page(lang, title, f'{form}<ul class="saved-list">{both}</ul><div class="saved-table" tabindex="0">{table}</div>')
+        download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
+        download = "Descargar CSV" if lang == "es" else "Download CSV"
+        return page(lang, title, f'{form}<ul class="saved-list">{both}</ul>'
+                    f'<p><a href="{escape(download_url)}">{download}</a></p>'
+                    f'<div class="saved-table" tabindex="0">{table}</div>')
 
     @app.get("/studies/{record_id}", include_in_schema=False)
     def saved_detail(request: Request, record_id: str):
