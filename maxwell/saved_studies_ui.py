@@ -9,6 +9,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import service
+from .hoard_link import fam_open, fam_related
+from .hoard_link.related_element import RELATED_JS
 from .localization import preferred_language
 from .saved_studies import METRICS, compare_saved, record_address
 
@@ -25,6 +27,7 @@ def page(lang: str, title: str, content: str, status: int = 200) -> HTMLResponse
 <title>{escape(title)} · Maxwell's Hoard</title>
 <link rel="stylesheet" href="/static/hoard-theme.css">
 <link rel="stylesheet" href="/static/saved-studies.css">
+<script src="/static/saved-studies.js" defer></script>
 <body class="maxwell-saved">
 <header><a href="/">Maxwell's Hoard</a><a href="/studies">{"Estudios guardados" if lang == "es" else "Saved studies"}</a></header>
 <main><h1>{escape(title)}</h1>{content}</main>
@@ -66,8 +69,10 @@ def comparison_data(base: str, candidate: str) -> dict:
         return compare_saved(base, candidate)
     except KeyError:
         raise HTTPException(404, "Saved study not found.") from None
-    except (OSError, ValueError) as error:
+    except ValueError as error:
         raise HTTPException(422, str(error)) from None
+    except OSError:
+        raise HTTPException(500, "Could not read the study.") from None
 
 
 def number(value: float) -> str:
@@ -75,12 +80,36 @@ def number(value: float) -> str:
 
 
 def install_saved_studies(app: FastAPI) -> None:
+    if fam_open.SCRIPT_PATH not in {getattr(route, "path", "") for route in app.routes}:
+        fam_open.install_fastapi(app)
+
+    @app.get("/api/studies/related.js", include_in_schema=False)
+    def saved_related_script():
+        return Response(RELATED_JS, media_type="application/javascript")
+
+    @app.get("/api/studies/{record_id}/related")
+    def saved_related(record_id: str):
+        try:
+            record = service.record(record_id)
+        except KeyError:
+            raise HTTPException(404, "Saved study not found.") from None
+        problem = (record.get("input") or {}).get("problem") or {}
+        title = record.get("name")
+        if record.get("private") or problem.get("private") or not title:
+            return fam_related.declined()
+        return fam_related.related(uri=record_address(record_id), title=title, exclude_app="maxwell",
+                                   limit=6, timeout_s=4.0)
+
+    @app.get("/api/studies/{record_id}/related/open")
+    def saved_related_open(record_id: str, uri: str, locator: str | None = None):
+        return fam_open.open_target(uri, locator, timeout_s=4.0)
+
     @app.middleware("http")
     async def open_saved_study(request: Request, call_next):
         if request.method == "GET" and request.url.path == "/":
             record_id = request.query_params.get("record")
             if record_id and request.query_params.get("editor") != "1":
-                return RedirectResponse(study_url(record_id))
+                return RedirectResponse(study_url(record_id) + "?arrival=family")
             response = await call_next(request)
             if response.status_code == 200 and response.headers.get("content-type", "").startswith("text/html"):
                 body = b"".join([chunk async for chunk in response.body_iterator])
@@ -148,7 +177,7 @@ def install_saved_studies(app: FastAPI) -> None:
                     f'<div class="saved-table" tabindex="0">{table}</div>')
 
     @app.get("/studies/{record_id}", include_in_schema=False)
-    def saved_detail(request: Request, record_id: str):
+    def saved_detail(request: Request, record_id: str, arrival: str = ""):
         lang = language(request)
         try:
             record = service.record(record_id)
@@ -169,7 +198,23 @@ def install_saved_studies(app: FastAPI) -> None:
         address = escape(record_address(record_id))
         encoded = quote(record_id, safe="")
         editor = ("Abrir entrada en el editor" if lang == "es" else "Open input in editor")
-        content = f"""<p><code>{address}</code></p><dl class="saved-metrics">{"".join(metrics)}</dl>
+        copy = "Copiar direcci?n" if lang == "es" else "Copy address"
+        arrived = "Abierto desde la familia" if lang == "es" else "Opened from the family"
+        arrival_label = f'<p class="saved-arrival" tabindex="-1" data-hoard-arrived>{arrived}: {escape(title)}</p>' if arrival == "family" else ""
+        problem = (record.get("input") or {}).get("problem") or {}
+        privacy = "data-private" if record.get("private") or problem.get("private") else ""
+        private_label = ("Elemento privado: no se consulta la memoria." if lang == "es" else
+                         "Private item: the memory is not asked.")
+        sources = ""
+        if isinstance(problem.get("geometry_source"), str):
+            source_label = "Modelo de origen" if lang == "es" else "Source model"
+            sources = f'<p>{source_label} <hoard-links lang="{lang}">{escape(problem["geometry_source"])}</hoard-links></p>'
+        content = f"""<script type="module" src="/api/studies/related.js"></script>
+<script type="module" src="{fam_open.SCRIPT_PATH}"></script>
+{arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
+<p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions"><a href="/?{urlencode({"record": record_id, "editor": "1"})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a></p>"""
+<a href="/api/records/{encoded}">JSON</a></p>{sources}
+<hoard-related uri="{address}" item-title="{escape(title)}" endpoint="/api/studies/{encoded}/related" limit="6"
+ lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

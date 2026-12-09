@@ -19,3 +19,5 @@
   .saved-form { grid-template-columns: minmax(0, 1fr); }
   .saved-table th, .saved-table td { padding: .4rem; }
 }
+
+.saved-arrival[data-hoard-arrived] { outline: 2px solid var(--hoard-accent, #d9dc52); outline-offset: .3rem; }

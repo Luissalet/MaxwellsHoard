@@ -52,3 +52,29 @@ def test_download_comparison_as_csv(tmp_path, monkeypatch):
         "quantity": "mass", "unit": "kg", "base": "0.25", "candidate": "0.125",
         "delta": "-0.125", "base_id": base, "candidate_id": candidate,
     }]
+
+
+def test_family_address_opens_detail_and_resolves_related(tmp_path, monkeypatch):
+    from maxwell.hoard_link import fam_related
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    record_id = service._save("solve", {"problem": {"name": "Bracket study"}}, {"physics": "elastic"})
+    calls = []
+
+    def related(**arguments):
+        calls.append(arguments)
+        return {"ok": True, "items": []}
+
+    monkeypatch.setattr(fam_related, "related", related)
+    app = FastAPI()
+    install_saved_studies(app)
+    client = TestClient(app)
+    address = f"hoard://maxwell/record/{record_id}"
+    display = client.get("/", params={"record": record_id})
+    assert display.status_code == 200 and address in display.text
+    assert "data-hoard-arrived" in display.text
+    related = client.get(f"/api/studies/{record_id}/related")
+    assert related.json() == {"ok": True, "items": []}
+    assert [call["uri"] for call in calls] == [address]
+    assert [call["title"] for call in calls] == ["Bracket study"]
+    assert client.get("/", params={"record": "missing"}).status_code == 404
