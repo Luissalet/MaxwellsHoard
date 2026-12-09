@@ -206,9 +206,10 @@ def install_saved_studies(app: FastAPI) -> None:
         private_label = ("Elemento privado: no se consulta la memoria." if lang == "es" else
                          "Private item: the memory is not asked.")
         sources = ""
-        if isinstance(problem.get("geometry_source"), str):
+        source_uri = (problem.get("domain") or {}).get("source_uri")
+        if isinstance(source_uri, str):
             source_label = "Modelo de origen" if lang == "es" else "Source model"
-            sources = f'<p>{source_label} <hoard-links lang="{lang}">{escape(problem["geometry_source"])}</hoard-links></p>'
+            sources = f'<p>{source_label} <hoard-links lang="{lang}">{escape(source_uri)}</hoard-links></p>'
         content = f"""<script type="module" src="/api/studies/related.js"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>

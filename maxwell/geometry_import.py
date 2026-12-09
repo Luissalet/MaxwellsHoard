@@ -18,6 +18,7 @@ import urllib.request
 
 import numpy as np
 
+from .hoard_link.fam_open import parse
 from .model import ProblemError
 
 MAX_TRIANGLES = 400_000
@@ -214,6 +215,9 @@ def _get(url, limit=None):
 def from_vulcan(model_id: str, resolution_mm: float | None = None, thin_axis: str | None = None) -> dict:
     """Fetch a model from Vulcan's Hoard. The studio serves its library module
     under /library; older single-app versions served /api/models directly."""
+    address = parse(model_id)
+    if address and address["app"] == "vulcan" and address["kind"] in {"model", "model-card"}:
+        model_id = address["id"]
     if not str(model_id).replace("-", "").replace("_", "").isalnum():
         raise ProblemError("invalid model id")
     base = vulcan_url()
@@ -240,5 +244,8 @@ def from_vulcan(model_id: str, resolution_mm: float | None = None, thin_axis: st
     if fmt and fmt != "stl":
         raise ProblemError(f"model {model_id} is {fmt}; only STL can be imported")
     out = profile_from_stl(data, resolution_mm, thin_axis, name=str(info.get("name") or model_id))
-    out["report"]["source"] = {"app": "vulcan", "model_id": model_id, "url": base, "name": info.get("name")}
+    source_uri = f"hoard://vulcan/model/{model_id}"
+    out["profile"]["domain"]["source_uri"] = source_uri
+    out["report"]["source"] = {"app": "vulcan", "model_id": model_id, "url": base, "name": info.get("name"),
+                               "uri": source_uri}
     return out

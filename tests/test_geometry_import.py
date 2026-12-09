@@ -68,3 +68,17 @@ def test_nonfinite_vertices_are_refused():
 def test_invalid_axis_is_a_domain_error():
     with pytest.raises(ProblemError):
         profile_from_stl(binary(box((0, 0, 0), (60, 40, 5))), thin_axis='q')
+
+
+def test_import_geometry_from_family_address_keeps_source(monkeypatch):
+    from maxwell import geometry_import, service
+
+    model = binary(box((0, 0, 0), (60, 40, 5)))
+    monkeypatch.setattr(geometry_import, "_get", lambda url, limit=None:
+                        model if url.endswith("/file") else b'{"name":"Sample plate","format":"stl"}')
+    address = "hoard://vulcan/model/sample-plate"
+    result = service.import_vulcan(address, {"physics": "thermal"})
+    assert result["status"] == "imported"
+    assert result["report"]["source"]["uri"] == address
+    assert result["problem"]["domain"]["source_uri"] == address
+    assert result["problem"]["physics"] == "thermal"
