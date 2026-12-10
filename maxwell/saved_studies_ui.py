@@ -222,19 +222,52 @@ def thermal_case_form(record: dict, encoded: str, lang: str) -> str:
     submit = "Calcular y comparar" if spanish else "Solve and compare"
     fields = "".join(f'<label>{coord}<input name="{coord}" type="number" step="any"></label>'
                      for coord in ("x0", "y0", "x1", "y1"))
-    return f"""<details class="thermal-case" id="thermal-case">
+    return f"""<details class="load-case" id="thermal-case">
 <summary>{title}</summary><p>{help_text}</p>
 <form data-endpoint="/api/records/{encoded}/thermal-case">
-<div class="thermal-fields">
+<div class="load-fields">
 <label>{power}<input name="power_w" type="number" step="any" required></label>
 <label>{area}<select name="coverage"><option value="whole">{whole}</option><option value="rectangle">{rectangle}</option></select></label>
 <label>{label}<input name="name"></label>
 </div>
-<fieldset hidden><legend>{coords}</legend><div class="thermal-fields">{fields}</div></fieldset>
+<fieldset hidden><legend>{coords}</legend><div class="load-fields">{fields}</div></fieldset>
 <button type="submit">{submit}</button>
 </form>
 <p role="status" class="thermal-status"></p>
 </details>"""
+
+
+def elastic_case_form(record: dict, encoded: str, lang: str) -> str:
+    if record.get("kind") != "solve" or (record.get("output") or {}).get("physics") != "elastic":
+        return ""
+    spanish = lang == "es"
+    title = "Probar otra fuerza" if spanish else "Try another force"
+    edge = "Borde" if spanish else "Edge"
+    select = "Elige un borde" if spanish else "Select an edge"
+    edges = {"left": "Izquierdo", "right": "Derecho", "bottom": "Inferior", "top": "Superior"}
+    choices = "".join(f'<option value="{value}">{label if spanish else value.capitalize()}</option>'
+                      for value, label in edges.items())
+    start, end = ("Desde (mm)", "Hasta (mm)") if spanish else ("From (mm)", "To (mm)")
+    name = "Nombre del caso" if spanish else "Case name"
+    span = "Tramo del borde" if spanish else "Edge segment"
+    help_text = ("La fuerza se suma a las cargas existentes. Si dejas el tramo vacío, se reparte por todo el borde."
+                 if spanish else "The force is added to existing loads. Leave the segment empty to use the whole edge.")
+    submit = "Calcular y comparar" if spanish else "Solve and compare"
+    return f"""<details class="load-case" id="elastic-case">
+<summary>{title}</summary><p>{help_text}</p>
+<form data-endpoint="/api/records/{encoded}/elastic-case">
+<div class="load-fields">
+<label>{edge}<select name="edge" required><option value="">{select}</option>{choices}</select></label>
+<label>Fx (N)<input name="fx" type="number" step="any" value="0"></label>
+<label>Fy (N)<input name="fy" type="number" step="any" value="0"></label>
+<label>{name}<input name="name"></label>
+</div>
+<fieldset><legend>{span}</legend><div class="load-fields">
+<label>{start}<input name="from_mm" type="number" step="any"></label>
+<label>{end}<input name="to_mm" type="number" step="any"></label>
+</div></fieldset>
+<button type="submit">{submit}</button>
+</form><p role="status"></p></details>"""
 
 
 def number(value: float) -> str:
@@ -363,7 +396,7 @@ def install_saved_studies(app: FastAPI) -> None:
         if provenance.get("id"):
             back = "Abrir estudio de variantes" if lang == "es" else "Open variant study"
             study_origin = f'<a href="{study_url(provenance["id"])}">{back}</a>'
-        load_case = thermal_case_form(record, encoded, lang)
+        load_case = thermal_case_form(record, encoded, lang) or elastic_case_form(record, encoded, lang)
         variants = variant_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>

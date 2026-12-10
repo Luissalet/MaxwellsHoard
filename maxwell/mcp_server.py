@@ -139,6 +139,17 @@ def maxwell_thermal_case(record_id: str, power_w: float, area_mm: saved_studies.
 
 
 @mcp.tool()
+def maxwell_elastic_case(record_id: str, edge: str, fx: float = 0, fy: float = 0,
+                         from_mm: float | None = None, to_mm: float | None = None, name: str = "") -> dict:
+    """Add a force in newtons to an edge or segment of a saved elastic solve, preserving its supports."""
+    case = saved_studies.ElasticCase(edge=edge, fx=fx, fy=fy, from_mm=from_mm, to_mm=to_mm, name=name)
+    try:
+        return service._guard(lambda: saved_studies.solve_elastic_case(record_id, case))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
 def maxwell_publish_study(record_id: str) -> dict:
     """Publish a saved study's address, title and summary in central memory."""
     from .family import publish_record

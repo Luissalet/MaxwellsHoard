@@ -178,3 +178,21 @@ def test_solve_saved_variant_uses_recorded_changes_and_mesh(tmp_path, monkeypatc
     assert record["input"]["problem"]["thickness"] == variants[1]["changes"]["thickness"]
     assert record["input"]["problem"]["from_study"]["uri"] == service.item_uri("record", base["record_id"])
     assert output["mesh"] == base["variants"][1]["mesh"]
+
+
+def test_elastic_case_adds_edge_force_and_preserves_supports(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("bracket")["problem"]
+    base = service.solve(problem, refine=.5, field=False)
+    client = TestClient(app)
+    url = f'/api/records/{base["record_id"]}/elastic-case'
+    response = client.post(url, json={"edge": "right", "fy": -90, "from_mm": 30, "to_mm": 60})
+    assert response.status_code == 200
+    output = response.json()
+    assert output["summary"]["max_displacement"] > base["summary"]["max_displacement"]
+    saved = service.record(output["record_id"])["input"]["problem"]
+    assert saved["derived_from"]["id"] == base["record_id"]
+    assert saved["boundary"][:-1] == problem["boundary"]
+    assert (saved["boundary"][-1]["from"], saved["boundary"][-1]["to"], saved["boundary"][-1]["fy"]) == (.03, .06, -90)

@@ -127,12 +127,41 @@ def solve_thermal_case(record_id: str, case: ThermalCase) -> dict:
     while source_id in ids:
         source_id += "-next"
     source = {"id": source_id, **area, "power": case.power_w}
-    variant = {**problem, "regions": [*regions, source],
-               "name": case.name.strip() or f'{record["name"]} · {case.power_w:+g} W',
-               "derived_from": {"id": record_id, "uri": record_address(record_id)}}
+    variant = {**problem, "regions": [*regions, source]}
+    return solve_load_case(record, variant, case.name.strip() or f'{record["name"]} · {case.power_w:+g} W')
+
+
+class ElasticCase(BaseModel):
+    edge: str
+    fx: float = 0.0
+    fy: float = 0.0
+    from_mm: float | None = None
+    to_mm: float | None = None
+    name: str = ""
+
+
+def solve_elastic_case(record_id: str, case: ElasticCase) -> dict:
+    record = service.record(record_id)
+    problem = editable_problem(record)
+    if record.get("kind") != "solve" or not problem or problem.get("physics") != "elastic":
+        raise ProblemError("Choose a saved elastic solve as the base.")
+    boundaries = problem.get("boundary") or []
+    force = {"type": "force", "label": f"added-force-{len(boundaries) + 1}",
+             "edge": case.edge, "fx": case.fx, "fy": case.fy}
+    for key, value in (("from", case.from_mm), ("to", case.to_mm)):
+        if value is not None:
+            force[key] = value / 1000
+    variant = {**problem, "boundary": [*boundaries, force]}
+    label = case.name.strip() or f'{record["name"]} · ({case.fx:+g}, {case.fy:+g}) N'
+    return solve_load_case(record, variant, label)
+
+
+def solve_load_case(record: dict, variant: dict, name: str) -> dict:
+    record_id = record["id"]
+    variant["name"] = name
+    variant["derived_from"] = {"id": record_id, "uri": record_address(record_id)}
     result = service.solve(variant, refine=record["input"].get("refine", 1.0), field=False)
     return {**result, "base_id": record_id}
-
 
 
 def study_variants(record: dict) -> list[dict]:

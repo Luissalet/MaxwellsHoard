@@ -181,6 +181,13 @@ bindSavedOperation(thermal, (fields) => ({
   name: fields.get('name'),
 }), comparisonLocation, spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…');
 
+bindSavedOperation(document.querySelector('#elastic-case form'), (fields) => ({
+  edge: fields.get('edge'), name: fields.get('name'),
+  fx: Number(fields.get('fx')), fy: Number(fields.get('fy')),
+  from_mm: fields.get('from_mm') === '' ? null : Number(fields.get('from_mm')),
+  to_mm: fields.get('to_mm') === '' ? null : Number(fields.get('to_mm')),
+}), comparisonLocation, spanish ? 'Calculando el caso elástico…' : 'Solving the elastic case…');
+
 bindSavedOperation(document.querySelector('#solve-variant'), (fields) => ({
   variant_id: Number(fields.get('variant_id')),
 }), (result) => '/studies/' + encodeURIComponent(result.record_id),
