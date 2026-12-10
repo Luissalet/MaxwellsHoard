@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from . import family, service
 from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
+from .saved_studies_ui import install_saved_studies
 from .localization import preferred_language, request_language
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
@@ -174,3 +175,6 @@ def record(record_id: str, response: Response):
         raise HTTPException(500, "saved record could not be read") from None
     response.headers["Cache-Control"] = "no-store"
     return {**record, "related": family.related_title(record) is not None}
+
+
+install_saved_studies(app)

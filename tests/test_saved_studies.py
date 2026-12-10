@@ -55,6 +55,7 @@ def test_download_comparison_as_csv(tmp_path, monkeypatch):
 
 
 def test_family_address_opens_detail_and_resolves_related(tmp_path, monkeypatch):
+    from maxwell import family
     from maxwell.hoard_link import fam_related
 
     monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
@@ -67,14 +68,15 @@ def test_family_address_opens_detail_and_resolves_related(tmp_path, monkeypatch)
 
     monkeypatch.setattr(fam_related, "related", related)
     app = FastAPI()
+    app.include_router(family.router)
     install_saved_studies(app)
     client = TestClient(app)
     address = f"hoard://maxwell/record/{record_id}"
-    display = client.get("/", params={"record": record_id})
+    display = client.get(f"/studies/{record_id}", params={"arrival": "family"})
     assert display.status_code == 200 and address in display.text
     assert "data-hoard-arrived" in display.text
-    related = client.get(f"/api/studies/{record_id}/related")
-    assert related.json() == {"ok": True, "items": []}
+    related = client.get(fam_related.RELATED_PATH, params={"uri": address})
+    assert related.json()["ok"] and not related.json()["items"]
     assert [call["uri"] for call in calls] == [address]
     assert [call["title"] for call in calls] == ["Bracket study"]
-    assert client.get("/", params={"record": "missing"}).status_code == 404
+    assert client.get("/studies/missing").status_code == 404

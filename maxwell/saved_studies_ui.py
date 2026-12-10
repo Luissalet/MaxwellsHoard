@@ -6,11 +6,10 @@ from html import escape
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, Response
 
 from . import service
 from .hoard_link import fam_open, fam_related
-from .hoard_link.related_element import RELATED_JS
 from .localization import preferred_language
 from .saved_studies import METRICS, compare_saved, record_address
 
@@ -80,52 +79,21 @@ def number(value: float) -> str:
 
 
 def install_saved_studies(app: FastAPI) -> None:
-    if fam_open.SCRIPT_PATH not in {getattr(route, "path", "") for route in app.routes}:
-        fam_open.install_fastapi(app)
-
-    @app.get("/api/studies/related.js", include_in_schema=False)
-    def saved_related_script():
-        return Response(RELATED_JS, media_type="application/javascript")
-
-    @app.get("/api/studies/{record_id}/related")
-    def saved_related(record_id: str):
-        try:
-            record = service.record(record_id)
-        except KeyError:
-            raise HTTPException(404, "Saved study not found.") from None
-        problem = (record.get("input") or {}).get("problem") or {}
-        title = record.get("name")
-        if record.get("private") or problem.get("private") or not title:
-            return fam_related.declined()
-        return fam_related.related(uri=record_address(record_id), title=title, exclude_app="maxwell",
-                                   limit=6, timeout_s=4.0)
-
-    @app.get("/api/studies/{record_id}/related/open")
-    def saved_related_open(record_id: str, uri: str, locator: str | None = None):
-        return fam_open.open_target(uri, locator, timeout_s=4.0)
-
-    @app.middleware("http")
-    async def open_saved_study(request: Request, call_next):
-        if request.method == "GET" and request.url.path == "/":
-            record_id = request.query_params.get("record")
-            if record_id and request.query_params.get("editor") != "1":
-                return RedirectResponse(study_url(record_id) + "?arrival=family")
-            response = await call_next(request)
-            if response.status_code == 200 and response.headers.get("content-type", "").startswith("text/html"):
-                body = b"".join([chunk async for chunk in response.body_iterator])
-                body = body.replace(b"</body>", b'<script src="/static/saved-studies-nav.js" defer></script></body>', 1)
-                headers = {key: value for key, value in response.headers.items() if key != "content-length"}
-                return HTMLResponse(body, headers=headers)
-            return response
-        return await call_next(request)
-
     @app.get("/studies", include_in_schema=False)
-    def saved_index(request: Request):
+    def saved_index(request: Request, q: str = ""):
         lang = language(request)
         rows = service.records()
         title = "Estudios guardados" if lang == "es" else "Saved studies"
         empty = "Aún no hay estudios guardados." if lang == "es" else "No saved studies yet."
-        content = comparison_form(rows, lang) + (f'<ul class="saved-list">{links(rows)}</ul>' if rows else f"<p>{empty}</p>")
+        query = q.strip().casefold()
+        matches = [row for row in rows if query in str(row["name"] or row["kind"]).casefold()]
+        label = "Buscar por nombre" if lang == "es" else "Search by name"
+        submit = "Buscar" if lang == "es" else "Search"
+        if query and not matches:
+            empty = "No hay estudios con ese nombre." if lang == "es" else "No studies match that name."
+        search = f'<form class="saved-actions"><label>{label} <input name="q" value="{escape(q)}"></label><button>{submit}</button></form>'
+        content = (comparison_form(rows, lang) + search
+                   + (f'<ul class="saved-list">{links(matches)}</ul>' if matches else f"<p>{empty}</p>"))
         return page(lang, title, content)
 
     @app.get("/api/studies/compare")
@@ -210,12 +178,12 @@ def install_saved_studies(app: FastAPI) -> None:
         if isinstance(source_uri, str):
             source_label = "Modelo de origen" if lang == "es" else "Source model"
             sources = f'<p>{source_label} <hoard-links lang="{lang}">{escape(source_uri)}</hoard-links></p>'
-        content = f"""<script type="module" src="/api/studies/related.js"></script>
+        content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
-<p class="saved-actions"><a href="/?{urlencode({"record": record_id, "editor": "1"})}">{editor}</a>
+<p class="saved-actions"><a href="/?{urlencode({"record": record_id})}">{editor}</a>
 <a href="/api/records/{encoded}">JSON</a></p>{sources}
-<hoard-related uri="{address}" item-title="{escape(title)}" endpoint="/api/studies/{encoded}/related" limit="6"
+<hoard-related uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)
