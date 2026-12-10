@@ -106,3 +106,17 @@ def test_publish_saved_study_sends_summary_and_stable_address(tmp_path, monkeypa
     assert item["uri"] == key == response.json()["uri"]
     assert item["text"] == "Maximum temperature: 31 °C"
     assert "private input" not in repr(item)
+
+
+def test_replay_saved_solve_restores_field_without_duplicate(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("board_ventilation")["problem"]
+    original = service.solve(problem, refine=0.5, field=False)
+    client = TestClient(app)
+    replayed = client.post(f'/api/records/{original["record_id"]}/replay', json={"field": True}).json()
+    assert replayed["replayed"] and replayed["record_id"] == original["record_id"]
+    assert replayed["mesh"] == original["mesh"]
+    assert replayed["field"]["values"]["temperature"]
+    assert len(service.records()) == 1

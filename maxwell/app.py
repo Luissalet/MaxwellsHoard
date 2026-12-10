@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from . import family, service
 from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
+from .saved_studies import replay_solve
 from .saved_studies_ui import install_saved_studies
 from .localization import preferred_language, request_language
 
@@ -36,6 +37,10 @@ async def select_request_language(request: Request, call_next):
 class SolveIn(BaseModel):
     problem: dict[str, Any]
     refine: float = Field(1.0, gt=0, le=8)
+    field: bool = True
+
+
+class ReplayIn(BaseModel):
     field: bool = True
 
 
@@ -163,6 +168,14 @@ def verify(case: str, refine: float = Query(1.0, gt=0, le=8)):
 @app.get("/api/records")
 def records(limit: int = 100):
     return service.records(limit)
+
+
+@app.post("/api/records/{record_id}/replay")
+def replay_record(record_id: str, body: ReplayIn):
+    try:
+        return _ok(service._guard(lambda: replay_solve(record_id, body.field)))
+    except KeyError:
+        raise HTTPException(404, "unknown record") from None
 
 
 @app.get("/api/records/{record_id}")

@@ -233,12 +233,15 @@ def install_saved_studies(app: FastAPI) -> None:
         publish = "Publicar en la memoria central" if lang == "es" else "Publish to central memory"
         publish_button = (f'<button type="button" id="publish-study" data-endpoint="/api/studies/{encoded}/publish">{publish}</button>'
                           if not privacy else "")
+        replay_label = "Ver mapa recalculado" if lang == "es" else "View recomputed field"
+        replay = (f'<a class="hoard-btn" href="/?{urlencode({"record": record_id, "view": "field"})}">{replay_label}</a>'
+                  if record.get("kind") == "solve" and (record.get("input") or {}).get("problem") else "")
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
-<p class="saved-actions"><a href="/?{urlencode({"record": record_id})}">{editor}</a>
+<p class="saved-actions">{replay}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
 <a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""

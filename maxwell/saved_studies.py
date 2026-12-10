@@ -1,4 +1,4 @@
-"""Compare scalar outputs of saved solves without running the solver."""
+"""Reopen saved solves and compare their recorded outputs."""
 
 from . import service
 from .model import ProblemError
@@ -56,3 +56,15 @@ def compare_saved(base_id: str, candidate_id: str) -> dict:
             rows.append({"quantity": key, "unit": unit, "labels": {"en": english, "es": spanish},
                          "base": first, "candidate": second, "delta": second - first})
     return {"base": descriptor(base), "candidate": descriptor(candidate), "physics": physics, "metrics": rows}
+
+
+
+def replay_solve(record_id: str, field: bool = True) -> dict:
+    record = service.record(record_id)
+    inputs = record.get("input") or {}
+    if record.get("kind") != "solve" or not inputs.get("problem"):
+        raise ProblemError("This record does not contain a saved solve.")
+    result = service.solve(inputs["problem"], refine=inputs.get("refine", 1.0), field=field, save=False)
+    if result["status"] == "solved":
+        result.update(record_id=record_id, replayed=True)
+    return result

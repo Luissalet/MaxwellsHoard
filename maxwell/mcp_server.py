@@ -104,6 +104,17 @@ def maxwell_compare_saved(base_id: str, candidate_id: str) -> dict:
         return {"status": "invalid", "error": "Saved study not found."}
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def maxwell_replay_solve(record_id: str, field: bool = False) -> dict:
+    """Recompute a saved solve using its original problem and mesh without creating a record."""
+    from .saved_studies import replay_solve
+
+    try:
+        return service._guard(lambda: replay_solve(record_id, field))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
 @mcp.tool()
 def maxwell_publish_study(record_id: str) -> dict:
     """Publish a saved study's address, title and summary in central memory."""

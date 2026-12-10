@@ -130,6 +130,7 @@
         <div id="questions"></div>
         <div id="result-empty" class="muted">Pick an example and press Solve.</div>
         <div id="result" hidden>
+          <p id="replay-result" tabindex="-1" hidden></p>
           <div class="row" style="margin:0 0 10px">
             <select id="field-sel" aria-label="Field" style="width:auto"></select>
             <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="deform" style="width:auto"><span>Deformed shape (exaggerated)</span></label>
@@ -153,11 +154,13 @@
           <a href="/?view=records">Back to records</a>
           <h2 class="record-heading" id="record-title"></h2>
           <div class="detail-actions" id="record-actions" hidden>
+            <button type="button" class="hoard-btn hoard-btn-primary" id="replay-record" hidden>View recomputed field</button>
             <button type="button" class="hoard-btn" data-copy="record">Copy address</button>
             <a id="record-json" target="_blank" rel="noopener">View JSON</a>
             <a id="record-studies">Compare or send</a>
             <button type="button" id="related-jump" class="hoard-btn" hidden></button>
           </div>
+          <p id="record-replay-status" role="status" hidden></p>
           <div id="record-body"></div>
           <hoard-related id="family-related" limit="6" hidden></hoard-related>
         </article>
@@ -192,6 +195,11 @@ const translations = new Map(Object.entries({
   'Deformed shape (exaggerated)': 'Forma deformada (exagerada)', 'Field': 'Campo', 'Summary': 'Resumen',
   'Requirements': 'Requisitos', 'Probes': 'Sondas', 'Assumptions': 'Hipótesis',
   'Run a refinement study, a comparison or a design search.': 'Ejecuta un estudio de refinamiento, una comparación o una búsqueda de diseños.',
+  'View recomputed field': 'Ver mapa recalculado',
+  'Recomputing the saved mesh…': 'Recalculando con la malla guardada…',
+  'Field recomputed from the saved input.': 'Mapa recalculado con la entrada guardada.',
+  'The recomputed result has no field map.': 'El resultado recalculado no incluye mapa.',
+  'Back to saved solve': 'Volver al cálculo guardado',
   'Loading…': 'Cargando…', 'Back to records': 'Volver a los registros', 'View JSON': 'Ver JSON', 'Compare or send': 'Comparar o enviar',
   'This item is no longer available.': 'Este elemento ya no está.', 'Back to examples': 'Volver a los ejemplos',
   'Back to references': 'Volver a las referencias', 'Open reference': 'Abrir referencia',
@@ -427,6 +435,12 @@ $('#deform').addEventListener('change', draw);
 window.addEventListener('resize', draw);
 
 function showResult(res) {
+  const replay = $('#replay-result');
+  replay.hidden = !res.replayed;
+  if (res.replayed) {
+    const message = res.field ? 'Field recomputed from the saved input.' : 'The recomputed result has no field map.';
+    replay.innerHTML = `${t(message)} <a href="${recordHref(res.record_id)}">${t('Back to saved solve')}</a>`;
+  }
   current = res; $('#result').hidden = false; $('#result-empty').hidden = true;
   const keys = Object.keys(res.field?.values || {});
   $('#field-sel').innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(k.replace('_', ' '))}</option>`).join('');
@@ -611,6 +625,9 @@ function renderRecord(record) {
   $('#record-json').href = '/api/records/' + encodeURIComponent(record.id);
   $('#record-studies').href = '/studies/' + encodeURIComponent(record.id);
   $('#record-actions').hidden = false;
+  const replay = $('#replay-record');
+  replay.hidden = !(record.kind === 'solve' && record.input?.problem);
+  replay.onclick = () => replayRecord(record.id);
   $('#record-open').toggleAttribute('data-private', record.private);
   copyAddresses.record = record.uri;
   const summary = Object.entries(out.summary || {}).filter(([, value]) => typeof value === 'number');
@@ -650,6 +667,23 @@ async function openRecord(id) {
   }
   if ($('#tab-records').getAttribute('aria-selected') === 'true') arrive(detail, title);
 }
+async function replayRecord(id) {
+  const status = $('#record-replay-status');
+  status.hidden = false;
+  status.textContent = t('Recomputing the saved mesh…');
+  busy(true);
+  try {
+    showResult(await api('/api/records/' + encodeURIComponent(id) + '/replay', { field: true }));
+    status.hidden = true;
+    $('#replay-result').focus();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    busy(false);
+    prepareReadOnly($('#pane-result'));
+  }
+}
+
 let recordsRequest;
 function loadRecords() {
   if (recordsRequest) return recordsRequest;
@@ -691,7 +725,9 @@ const view = linked.get('view');
 if (linkedRecord !== null) {
   $('main').setAttribute('data-detail', '');
   tab('records');
-  openRecord(linkedRecord);
+  openRecord(linkedRecord).then(() => {
+    if (view === 'field' && !$('#replay-record').hidden) replayRecord(linkedRecord);
+  });
 } else {
   loadExamples(linkedExample).catch(() => showExampleError(false));
   if (linkedReference !== null || view === 'references') {
