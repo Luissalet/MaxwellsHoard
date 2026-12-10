@@ -81,6 +81,7 @@ send?.addEventListener('submit', async (event) => {
     project: inherited ? null : { uri: fields.get('project'), revision: fields.get('project_revision') },
     scope: inherited && fields.get('sphere') === send.dataset.sphere ? null : { sphere: fields.get('sphere') },
     design: button.value === 'enclosure' ? { uri: design, revision } : null,
+    ...(fields.has('base_id') ? { base_id: fields.get('base_id'), candidate_id: fields.get('candidate_id') } : {}),
   };
   button.disabled = true;
   sendStatus.textContent = spanish ? 'Enviando…' : 'Sending…';

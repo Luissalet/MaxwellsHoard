@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
+from .model import ProblemError
 from .saved_studies import METRICS, geometry_asset, geometry_ref
 
 router = APIRouter()
@@ -162,6 +163,16 @@ def send_saved_study(record_id: str, action: str, body: handoffs.StudySend):
     except KeyError:
         return JSONResponse({"status": "failed", "code": "missing"}, status_code=404)
 
+
+
+@router.post("/api/studies/comparison/dataset")
+def send_saved_comparison(body: handoffs.ComparisonSend):
+    try:
+        return handoffs.send_comparison(body)
+    except KeyError:
+        raise HTTPException(404, "Saved study not found.") from None
+    except ProblemError as error:
+        raise HTTPException(422, str(error)) from None
 
 
 @router.get("/api/records/{record_id}/geometry.stl")

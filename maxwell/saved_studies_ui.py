@@ -100,11 +100,15 @@ def stl_link(record_id: str, asset: dict | None, lang: str) -> str:
             f' · <code>{revision}</code></p>')
 
 
-def send_form(record: dict, encoded: str, lang: str) -> str:
-    if record.get("kind") != "solve" or record.get("private"):
+def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = None) -> str:
+    if record.get("kind") != "solve" or record.get("private") or (candidate and candidate.get("private")):
         return ""
     spanish = lang == "es"
-    context = study_context(record)
+    context = handoffs.comparison_project(record, candidate) if candidate else study_context(record)
+    action = f'comparison:{candidate["id"]}' if candidate else None
+    endpoint = "/api/studies/comparison" if candidate else f"/api/studies/{encoded}/send"
+    pair = (f'<input type="hidden" name="base_id" value="{escape(record["id"])}">'
+            f'<input type="hidden" name="candidate_id" value="{escape(candidate["id"])}">' if candidate else "")
     project = context.get("project") or {}
     project_label = "Dirección del proyecto" if spanish else "Project address"
     revision_label = "Revisión del proyecto" if spanish else "Project revision"
@@ -112,7 +116,10 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
     sphere = scope.get("sphere") or "personal"
     sphere_label = "Ámbito" if spanish else "Scope"
     heading = "Enviar a la familia" if spanish else "Send across the family"
-    dataset = "Crear conjunto de datos" if spanish else "Create dataset"
+    if candidate:
+        dataset = "Enviar comparación como conjunto de datos" if spanish else "Send comparison as dataset"
+    else:
+        dataset = "Crear conjunto de datos" if spanish else "Create dataset"
     enclosure = "Adjuntar carcasa al diseño" if spanish else "Attach enclosure to design"
     design_address = "Dirección del diseño" if spanish else "Design address"
     design_revision = "Revisión del diseño" if spanish else "Design revision"
@@ -122,16 +129,16 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
                       for value, label in choices)
     targets = "".join(f'<li data-delivery="{escape(receipt["request_id"])}">{family_link(receipt["result"], lang)}'
                       f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
-                      for receipt in handoffs.sent_receipts(record["id"]))
+                      for receipt in handoffs.sent_receipts(record["id"], action))
     geometry = geometry_ref(record) or {}
     attachment = f"""<label>{design_address}<input name="design" placeholder="hoard://shannon/record/…"></label>
 <label>{design_revision}<input name="design_revision"></label>
-<button name="action" value="enclosure">{enclosure}</button>""" if geometry.get("revision") else ""
+<button name="action" value="enclosure">{enclosure}</button>""" if geometry.get("revision") and not candidate else ""
     project_label_short = "Proyecto y ámbito" if spanish else "Project and scope"
     default = "true" if project else "false"
     return f"""<section class="saved-send"><h2>{heading}</h2>
-<form id="send-study" data-endpoint="/api/studies/{encoded}/send" data-inherited="{default}" data-sphere="{escape(sphere)}">
-<button name="action" value="dataset">{dataset}</button>
+<form id="send-study" data-endpoint="{endpoint}" data-inherited="{default}" data-sphere="{escape(sphere)}">
+{pair}<button name="action" value="dataset">{dataset}</button>
 {attachment}
 <details class="study-project" {"open" if not project else ""}>
 <summary>{project_label_short}</summary>
@@ -245,10 +252,11 @@ def install_saved_studies(app: FastAPI) -> None:
         download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
         download = "Descargar CSV" if lang == "es" else "Download CSV"
         change = "Cambiar cálculos" if lang == "es" else "Change solves"
+        delivery = send_form(service.record(base), quote(base, safe=""), lang, candidate=service.record(candidate))
         return page(lang, title, f'<div class="saved-table" tabindex="0">{table}</div>'
                     f'<p><a href="{escape(download_url)}">{download}</a></p><p id="saved-status" role="status"></p>'
                     f'<ul class="saved-list">{both}</ul>'
-                    f'<details class="compare-controls"><summary>{change}</summary>{form}</details>'
+                    f'{delivery}<details class="compare-controls"><summary>{change}</summary>{form}</details>'
                     f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>')
 
     @app.get("/studies/{record_id}", include_in_schema=False)

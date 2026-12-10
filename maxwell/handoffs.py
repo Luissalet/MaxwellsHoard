@@ -16,7 +16,7 @@ from .geometry_import import profile_from_stl
 from .hoard_link import fam_open, family as hub
 from .hoard_link._famsvc import call_tool
 from .model import ProblemError
-from .saved_studies import METRICS, geometry_ref, study_context
+from .saved_studies import METRICS, compare_saved, geometry_ref, study_context
 
 
 class Ref(BaseModel):
@@ -169,12 +169,17 @@ class StudySend(BaseModel):
     design: Ref | None = None
 
 
-def sent_receipts(record_id: str) -> list:
+def sent_receipts(record_id: str, action: str | None = None) -> list:
     path = service.data_dir() / "family-deliveries.sqlite"
     if not path.exists():
         return []
+    query = "SELECT receipt FROM sent WHERE record_id = ?"
+    params = (record_id,)
+    if action is not None:
+        query += " AND action = ?"
+        params += (action,)
     with closing(sqlite3.connect(path)) as db:
-        return [json.loads(row[0]) for row in db.execute("SELECT receipt FROM sent WHERE record_id = ?", (record_id,))]
+        return [json.loads(row[0]) for row in db.execute(query, params)]
 
 
 def save_receipt(record_id: str, action: str, receipt: dict) -> None:
@@ -195,13 +200,12 @@ def measurement_table(record: dict) -> bytes:
     return stream.getvalue().encode()
 
 
-def table_payload(record: dict, arguments: StudySend, request_id: str) -> dict | None:
-    project = fam_open.parse(arguments.project.uri)
+def upload_table(project_ref: Ref, request_id: str, filename: str, content: bytes, columns: tuple) -> dict | None:
+    project = fam_open.parse(project_ref.uri)
     if not project or project["app"] != "atlas" or project["kind"] != "project":
         return None
-    content = measurement_table(record)
     result = call_tool("atlas", "atlas_file_upload", {
-        "project_id": project["id"], "upload_id": request_id, "name": f'{record["id"]}.csv',
+        "project_id": project["id"], "upload_id": request_id, "name": filename,
         "size": len(content), "offset": 0, "data": base64.b64encode(content).decode(),
     }, timeout_s=10)
     file = (result.get("data") or {}).get("file") or {}
@@ -210,20 +214,24 @@ def table_payload(record: dict, arguments: StudySend, request_id: str) -> dict |
     return {
         "table": {"file": {"uri": file["uri"], "revision": file["revision"]}, "mime": "text/csv",
                   "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)},
-        "columns": [{"name": "quantity", "type": "text"}, {"name": "value", "type": "number"},
-                    {"name": "unit", "type": "text"}],
+        "columns": [{"name": name, "type": kind} for name, kind in columns],
         "row_key": "quantity",
     }
 
 
-def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
-    record = service.record(record_id)
-    context = study_context(record)
+def with_project(arguments: StudySend, context: dict) -> StudySend | None:
     project = arguments.project or (Ref.model_validate(context["project"]) if context.get("project") else None)
     if project is None:
-        return failure("", "missing_project")
+        return None
     scope = arguments.scope if arguments.scope is not None else context.get("scope", {})
-    arguments = arguments.model_copy(update={"project": project, "scope": scope})
+    return arguments.model_copy(update={"project": project, "scope": scope})
+
+
+def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
+    record = service.record(record_id)
+    arguments = with_project(arguments, study_context(record))
+    if arguments is None:
+        return failure("", "missing_project")
     request_id = digest({"record": record_id, "action": action, "arguments": arguments.model_dump()})
     if record["kind"] != "solve":
         return failure(request_id, "needs_solve")
@@ -233,7 +241,8 @@ def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
     configure()
     if action == "dataset":
         target, tool, kind = "nightingale", "dataset_from_revision", "dataset"
-        payload = table_payload(record, arguments, request_id)
+        columns = (("quantity", "text"), ("value", "number"), ("unit", "text"))
+        payload = upload_table(arguments.project, request_id, f"{record_id}.csv", measurement_table(record), columns)
         if payload is None:
             return failure(request_id, "table_unavailable", True)
     elif action == "enclosure":
@@ -248,6 +257,11 @@ def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
     else:
         return failure(request_id, "unknown_action")
 
+    return dispatch_study(record_id, action, request_id, arguments, payload, target, tool, kind)
+
+
+def dispatch_study(record_id: str, action: str, request_id: str, arguments: StudySend, payload: dict,
+                   target: str, tool: str, kind: str) -> dict:
     message = {"v": 1, "request_id": request_id, "flow_id": record_id, "origin": native_ref(record_id),
                "scope": arguments.scope, "project": arguments.project.model_dump(exclude_none=True),
                "payload": payload}
@@ -265,3 +279,53 @@ def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
         return failure(request_id, "unconfirmed_destination", True)
     save_receipt(record_id, action, receipt)
     return receipt
+
+
+
+class ComparisonSend(StudySend):
+    base_id: str
+    candidate_id: str
+
+
+COMPARISON_COLUMNS = (
+    ("quantity", "text"), ("unit", "text"), ("base", "number"), ("candidate", "number"), ("delta", "number"),
+    ("base_study", "text"), ("candidate_study", "text"),
+    ("base_geometry_revision", "text"), ("candidate_geometry_revision", "text"),
+)
+
+
+def comparison_project(base: dict, candidate: dict) -> dict:
+    current = study_context(base)
+    return current if current == study_context(candidate) else {}
+
+
+def send_comparison(body: ComparisonSend) -> dict:
+    result = compare_saved(body.base_id, body.candidate_id)
+    context = comparison_project(service.record(body.base_id), service.record(body.candidate_id))
+    arguments = with_project(body, context)
+    if arguments is None:
+        return failure("", "missing_project")
+    action = f"comparison:{body.candidate_id}"
+    request_id = digest({"action": action, "arguments": arguments.model_dump()})
+    for receipt in sent_receipts(body.base_id, action):
+        if receipt["request_id"] == request_id:
+            return receipt
+    if not result["metrics"]:
+        return failure(request_id, "no_measurements")
+
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    keys = [name for name, _ in COMPARISON_COLUMNS]
+    writer.writerow(keys)
+    base, candidate = result["base"], result["candidate"]
+    origins = [base["uri"], candidate["uri"], (base["geometry"] or {}).get("revision"),
+               (candidate["geometry"] or {}).get("revision")]
+    for metric in result["metrics"]:
+        writer.writerow([*(metric[key] for key in keys[:5]), *origins])
+    configure()
+    filename = f"comparison-{request_id[:12]}.csv"
+    payload = upload_table(arguments.project, request_id, filename, stream.getvalue().encode(), COMPARISON_COLUMNS)
+    if payload is None:
+        return failure(request_id, "table_unavailable", True)
+    return dispatch_study(body.base_id, action, request_id, arguments, payload,
+                          "nightingale", "dataset_from_revision", "dataset")

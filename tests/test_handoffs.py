@@ -133,3 +133,38 @@ def test_recalculated_study_keeps_project_context_for_direct_send(tmp_path, monk
     assert response["status"] == "done"
     assert calls[0]["project"] == args["project"]
     assert calls[0]["scope"] == args["scope"]
+
+
+def test_send_comparison_as_dataset_preserves_units_revisions_and_receipt(tmp_path, monkeypatch):
+    import base64
+    import csv
+    import io
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    context = {"project": {"uri": "hoard://atlas/project/example", "revision": "1"}, "scope": {"sphere": "work"}}
+    base, candidate = [service._save("solve", {"problem": {"project_context": context, "domain": {"source_ref": {
+        "uri": "hoard://vulcan/model/plate", "revision": revision,
+    }}}}, {"physics": "thermal", "summary": {"max_temperature": value}})
+        for revision, value in (("r1", 25), ("r2", 28))]
+    calls = []
+
+    def call(app_id, operation, arguments, timeout_s):
+        calls.append((operation, arguments))
+        if operation == "atlas_file_upload":
+            return {"ok": True, "data": {"file": {"uri": "hoard://atlas/file/comparison", "revision": "uploaded"}}}
+        return {"ok": True, "data": {"status": "done", "request_id": arguments["request_id"],
+                                     "result": {"uri": "hoard://nightingale/dataset/comparison", "revision": "1"}}}
+
+    monkeypatch.setattr(handoffs, "call_tool", call)
+    args = {"base_id": base, "candidate_id": candidate}
+    client = TestClient(app)
+    path = "/api/studies/comparison/dataset"
+    receipt = client.post(path, json=args).json()
+    assert receipt["status"] == "done" and client.post(path, json=args).json() == receipt
+    assert [op for op, _ in calls] == ["atlas_file_upload", "dataset_from_revision"]
+    table = base64.b64decode(calls[0][1]["data"]).decode()
+    row = list(csv.DictReader(io.StringIO(table)))[0]
+    assert (row["unit"], row["base"], row["candidate"], row["delta"]) == ("°C", "25", "28", "3")
+    assert (row["base_geometry_revision"], row["candidate_geometry_revision"]) == ("r1", "r2")
+    assert calls[1][1]["payload"]["row_key"] == "quantity"
+    assert receipt["result"]["uri"] in client.get("/studies/compare", params={"base": base, "candidate": candidate}).text

@@ -165,6 +165,19 @@ def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref | None
         return {"status": "failed", "code": "missing"}
 
 
+@mcp.tool()
+def maxwell_send_comparison(base_id: str, candidate_id: str, project: handoffs.Ref | None = None,
+                            scope: dict | None = None) -> dict:
+    """Send a saved comparison with both revisions to the project's dataset service."""
+    body = handoffs.ComparisonSend(base_id=base_id, candidate_id=candidate_id, project=project, scope=scope)
+    try:
+        return handoffs.send_comparison(body)
+    except KeyError:
+        return {"status": "failed", "code": "missing"}
+    except saved_studies.ProblemError as error:
+        return {"status": "failed", "code": "incompatible", "error": str(error)}
+
+
 try:  # the skills this app carries, for the agent that connects
     from maxwell.hoard_link import skills as _family_skills
     _family_skills.attach(mcp, 'maxwell', root=__file__)
