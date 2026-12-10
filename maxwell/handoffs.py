@@ -1,6 +1,9 @@
 """Native receipts and project transfers for family handoffs."""
 
+import base64
+import csv
 import hashlib
+import io
 import json
 import sqlite3
 from contextlib import closing, contextmanager
@@ -13,6 +16,7 @@ from .geometry_import import profile_from_stl
 from .hoard_link import fam_open, family as hub
 from .hoard_link._famsvc import call_tool
 from .model import ProblemError
+from .saved_studies import METRICS, geometry_ref
 
 
 class Ref(BaseModel):
@@ -108,6 +112,8 @@ def download_mesh(asset: Asset) -> bytes | None:
 def receive_variant(delivery: VariantDelivery) -> dict:
     payload = delivery.payload
     request_id = delivery.request_id
+    if delivery.v != 1:
+        return failure(request_id, "unsupported_version")
     fingerprint = digest(delivery.model_dump())
     existing = incoming_receipt(request_id, fingerprint)
     if existing["status"] != "missing":
@@ -144,3 +150,101 @@ def receive_variant(delivery: VariantDelivery) -> dict:
             return existing
         service._save("solve", inputs, {**result, "delivery_details": details}, record_id=rid)
     return incoming_receipt(request_id, fingerprint)
+
+
+
+class StudySend(BaseModel):
+    project: Ref
+    scope: dict
+    design: Ref | None = None
+
+
+def sent_receipts(record_id: str) -> list:
+    path = service.data_dir() / "family-deliveries.sqlite"
+    if not path.exists():
+        return []
+    with closing(sqlite3.connect(path)) as db:
+        return [json.loads(row[0]) for row in db.execute("SELECT receipt FROM sent WHERE record_id = ?", (record_id,))]
+
+
+def save_receipt(record_id: str, action: str, receipt: dict) -> None:
+    with receipt_writer() as db:
+        db.execute("INSERT OR REPLACE INTO sent VALUES (?,?,?,?)",
+                   (record_id, action, receipt["request_id"], json.dumps(receipt)))
+
+
+def measurement_table(record: dict) -> bytes:
+    output = record["output"]
+    values = output.get("summary", {})
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(("quantity", "value", "unit"))
+    for key, unit, _, _ in METRICS.get(output.get("physics"), ()):
+        if values.get(key) is not None:
+            writer.writerow((key, values[key], unit))
+    return stream.getvalue().encode()
+
+
+def table_payload(record: dict, arguments: StudySend, request_id: str) -> dict | None:
+    project = fam_open.parse(arguments.project.uri)
+    if not project or project["app"] != "atlas" or project["kind"] != "project":
+        return None
+    content = measurement_table(record)
+    result = call_tool("atlas", "atlas_file_upload", {
+        "project_id": project["id"], "upload_id": request_id, "name": f'{record["id"]}.csv',
+        "size": len(content), "offset": 0, "data": base64.b64encode(content).decode(),
+    }, timeout_s=10)
+    file = (result.get("data") or {}).get("file") or {}
+    if not file.get("uri") or not file.get("revision"):
+        return None
+    return {
+        "table": {"file": {"uri": file["uri"], "revision": file["revision"]}, "mime": "text/csv",
+                  "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)},
+        "columns": [{"name": "quantity", "type": "text"}, {"name": "value", "type": "number"},
+                    {"name": "unit", "type": "text"}],
+        "row_key": "quantity",
+    }
+
+
+def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
+    record = service.record(record_id)
+    request_id = digest({"record": record_id, "action": action, "arguments": arguments.model_dump()})
+    if record["kind"] != "solve":
+        return failure(request_id, "needs_solve")
+    for receipt in sent_receipts(record_id):
+        if receipt["request_id"] == request_id:
+            return receipt
+    configure()
+    if action == "dataset":
+        target, tool, kind = "nightingale", "dataset_from_revision", "dataset"
+        payload = table_payload(record, arguments, request_id)
+        if payload is None:
+            return failure(request_id, "table_unavailable", True)
+    elif action == "enclosure":
+        target, tool, kind = "shannon", "attach_enclosure", "record"
+        model = geometry_ref(record)
+        if not arguments.design or not model or not model.get("revision"):
+            return failure(request_id, "missing_design_or_geometry")
+        unit = (record["output"].get("delivery_details") or {}).get("unit", "mm")
+        payload = {"design": arguments.design.model_dump(exclude_none=True), "model": model,
+                   "study": native_ref(record_id), "unit": unit}
+    else:
+        return failure(request_id, "unknown_action")
+
+    message = {"v": 1, "request_id": request_id, "flow_id": record_id, "origin": native_ref(record_id),
+               "scope": arguments.scope, "project": arguments.project.model_dump(exclude_none=True),
+               "payload": payload}
+    response = call_tool(target, tool, message, timeout_s=18)
+    if not response["ok"]:
+        return failure(request_id, response["kind"], True)
+    receipt = response["data"]
+    if not isinstance(receipt, dict) or receipt.get("request_id") != request_id:
+        return failure(request_id, "unconfirmed_destination", True)
+    if receipt.get("status") != "done":
+        return receipt
+    ref = receipt.get("result") or {}
+    parsed = fam_open.parse(ref.get("uri"))
+    if not parsed or (parsed["app"], parsed["kind"]) != (target, kind) or not ref.get("revision"):
+        return failure(request_id, "unconfirmed_destination", True)
+    save_receipt(record_id, action, receipt)
+    return receipt

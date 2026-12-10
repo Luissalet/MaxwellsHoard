@@ -104,5 +104,5 @@ def test_publish_saved_study_sends_summary_and_stable_address(tmp_path, monkeypa
     assert response.json()["ok"]
     item, key = sent[0]
     assert item["uri"] == key == response.json()["uri"]
-    assert item["text"] == "Maximum temperature: 31 ?C"
+    assert item["text"] == "Maximum temperature: 31 °C"
     assert "private input" not in repr(item)

@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
 
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
@@ -95,11 +96,32 @@ def publish_saved_study(record_id: str):
 
 
 
+@router.post("/api/agent/maxwell_from_variant")
 @router.post("/api/family/from-variant")
 def receive_variant(delivery: handoffs.VariantDelivery):
+    """Save an ambient reference solve from an exact project mesh revision."""
     return handoffs.receive_variant(delivery)
 
 
 @router.get("/api/family/deliveries/{request_id}")
 def delivery_receipt(request_id: str):
     return handoffs.incoming_receipt(request_id)
+
+
+
+class ReceiptRequest(BaseModel):
+    request_id: str
+
+
+@router.post("/api/agent/family_delivery_get")
+def get_delivery(body: ReceiptRequest):
+    """Read the receipt for a family delivery received by Maxwell."""
+    return handoffs.incoming_receipt(body.request_id)
+
+
+@router.post("/api/studies/{record_id}/send/{action}")
+def send_saved_study(record_id: str, action: str, body: handoffs.StudySend):
+    try:
+        return handoffs.send_study(record_id, action, body)
+    except KeyError:
+        return JSONResponse({"status": "failed", "code": "missing"}, status_code=404)

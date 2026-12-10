@@ -8,7 +8,7 @@ from urllib.parse import quote, urlencode
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
-from . import service
+from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
 from .saved_studies import METRICS, compare_saved, geometry_ref, record_address
@@ -78,9 +78,47 @@ def geometry_link(ref: dict | None, lang: str) -> str:
     if not ref:
         return ""
     label = "Modelo de origen" if lang == "es" else "Source model"
-    revision = "Revisi?n" if lang == "es" else "Revision"
-    version = f' ? {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
+    revision = "Revisión" if lang == "es" else "Revision"
+    version = f' · {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
     return f'<p>{label} <hoard-links lang="{lang}">{escape(ref["uri"])}</hoard-links>{version}</p>'
+
+
+def send_form(record: dict, encoded: str, lang: str) -> str:
+    if record.get("kind") != "solve" or record.get("private"):
+        return ""
+    spanish = lang == "es"
+    delivery = (record.get("input") or {}).get("delivery") or {}
+    project = delivery.get("project") or {}
+    project_label = "Dirección del proyecto" if spanish else "Project address"
+    revision_label = "Revisión del proyecto" if spanish else "Project revision"
+    scope = delivery.get("scope") or {}
+    sphere = scope.get("sphere") or "personal"
+    sphere_label = "Ámbito" if spanish else "Scope"
+    heading = "Enviar a la familia" if spanish else "Send across the family"
+    dataset = "Crear conjunto de datos" if spanish else "Create dataset"
+    enclosure = "Adjuntar carcasa al diseño" if spanish else "Attach enclosure to design"
+    design_address = "Dirección del diseño" if spanish else "Design address"
+    design_revision = "Revisión del diseño" if spanish else "Design revision"
+    confirmed = "Entregas confirmadas" if spanish else "Confirmed deliveries"
+    choices = (("personal", "Personal"), ("work", "Trabajo" if spanish else "Work"), ("freelance", "Freelance"))
+    options = "".join(f'<option value="{value}" {"selected" if value == sphere else ""}>{label}</option>'
+                      for value, label in choices)
+    targets = "".join(f'<li><hoard-links lang="{lang}">{escape(receipt["result"]["uri"])}</hoard-links>'
+                      f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
+                      for receipt in handoffs.sent_receipts(record["id"]))
+    geometry = geometry_ref(record) or {}
+    attachment = f"""<label>{design_address}<input name="design" placeholder="hoard://shannon/record/…"></label>
+<label>{design_revision}<input name="design_revision"></label>
+<button name="action" value="enclosure">{enclosure}</button>""" if geometry.get("revision") else ""
+    receipts = f"<h3>{confirmed}</h3><ul>{targets}</ul>" if targets else ""
+    return f"""<section class="saved-send"><h2>{heading}</h2>
+<form id="send-study" data-endpoint="/api/studies/{encoded}/send">
+<label>{project_label}<input name="project" placeholder="hoard://atlas/project/…" value="{escape(project.get("uri", ""))}" required></label>
+<label>{revision_label}<input name="project_revision" value="{escape(project.get("revision", ""))}" required></label>
+<label>{sphere_label}<select name="sphere">{options}</select></label>
+<button name="action" value="dataset">{dataset}</button>
+{attachment}
+</form>{receipts}</section>"""
 
 
 def number(value: float) -> str:
@@ -177,7 +215,7 @@ def install_saved_studies(app: FastAPI) -> None:
         address = escape(record_address(record_id))
         encoded = quote(record_id, safe="")
         editor = ("Abrir entrada en el editor" if lang == "es" else "Open input in editor")
-        copy = "Copiar direcci?n" if lang == "es" else "Copy address"
+        copy = "Copiar dirección" if lang == "es" else "Copy address"
         arrived = "Abierto desde la familia" if lang == "es" else "Opened from the family"
         arrival_label = f'<p class="saved-arrival" tabindex="-1" data-hoard-arrived>{arrived}: {escape(title)}</p>' if arrival == "family" else ""
         problem = (record.get("input") or {}).get("problem") or {}
@@ -188,12 +226,13 @@ def install_saved_studies(app: FastAPI) -> None:
         publish = "Publicar en la memoria central" if lang == "es" else "Publish to central memory"
         publish_button = (f'<button type="button" id="publish-study" data-endpoint="/api/studies/{encoded}/publish">{publish}</button>'
                           if not privacy else "")
+        deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions"><a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}
+<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}{deliveries}
 <hoard-related uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

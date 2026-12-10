@@ -130,6 +130,16 @@ def family_delivery_get(request_id: str) -> dict:
     return handoffs.incoming_receipt(request_id)
 
 
+@mcp.tool()
+def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref,
+                       scope: dict, design: handoffs.Ref | None = None) -> dict:
+    """Send saved measurements as a dataset or attach a studied enclosure to an electronic design."""
+    try:
+        return handoffs.send_study(record_id, action, handoffs.StudySend(project=project, scope=scope, design=design))
+    except KeyError:
+        return {"status": "failed", "code": "missing"}
+
+
 try:  # the skills this app carries, for the agent that connects
     from maxwell.hoard_link import skills as _family_skills
     _family_skills.attach(mcp, 'maxwell', root=__file__)

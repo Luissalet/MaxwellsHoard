@@ -21,3 +21,8 @@
 }
 
 .saved-arrival[data-hoard-arrived] { outline: 2px solid var(--hoard-accent, #d9dc52); outline-offset: .3rem; }
+
+.saved-send { margin-block: 1.5rem; }
+.saved-send form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.saved-send label, .saved-send input, .saved-send select { display: block; min-width: 0; max-width: 100%; }
+.saved-send input, .saved-send select, .saved-send button { min-height: 2.5rem; font: inherit; }

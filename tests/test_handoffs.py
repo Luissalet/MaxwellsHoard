@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 
 import pytest
 from fastapi.testclient import TestClient
@@ -41,3 +41,44 @@ def test_receive_geometry_revision_writes_one_native_receipt(tmp_path, monkeypat
     record = client.get(f"/api/records/{record_id}").json()
     assert record["input"]["problem"]["domain"]["source_ref"]["revision"] == "r1"
     assert record["output"]["summary"]["max_temperature"] == pytest.approx(23)
+
+
+
+@pytest.mark.parametrize(("action", "target", "tool", "kind"), [
+    ("dataset", "nightingale", "dataset_from_revision", "dataset"),
+    ("enclosure", "shannon", "attach_enclosure", "record"),
+])
+def test_send_study_persists_confirmed_destination(tmp_path, monkeypatch, action, target, tool, kind):
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    model = {"uri": "hoard://vulcan/model/plate", "revision": "r3", "locator": "variant:plate"}
+    record_id = service._save("solve", {"problem": {"domain": {"source_ref": model}}}, {
+        "physics": "thermal", "summary": {"max_temperature": 41},
+    })
+    sent = []
+    destination = {"uri": f"hoard://{target}/{kind}/example", "revision": "1"}
+
+    def call(app_id, operation, arguments, timeout_s):
+        sent.append((app_id, operation, arguments))
+        if operation == "atlas_file_upload":
+            return {"ok": True, "data": {"file": {"uri": "hoard://atlas/file/measurements", "revision": "1"}}}
+        return {"ok": True, "data": {"status": "done", "request_id": arguments["request_id"], "result": destination}}
+
+    monkeypatch.setattr(handoffs, "configure", lambda: None)
+    monkeypatch.setattr(handoffs, "call_tool", call)
+    body = {"project": {"uri": "hoard://atlas/project/example", "revision": "1"},
+            "scope": {"sphere": "personal"}, "design": {"uri": "hoard://shannon/record/draft", "revision": "2"}}
+    client = TestClient(app)
+    url = f"/api/studies/{record_id}/send/{action}"
+    first = client.post(url, json=body).json()
+    assert first["result"] == destination
+    assert client.post(url, json=body).json() == first
+    assert [entry[0] for entry in sent] == (["atlas", target] if action == "dataset" else [target])
+    assert sent[-1][:2] == (target, tool)
+    payload = sent[-1][2]["payload"]
+    if action == "dataset":
+        assert payload["row_key"] == "quantity"
+        assert payload["table"]["file"]["revision"] == "1"
+    else:
+        assert payload["model"] == model
+        assert payload["study"]["revision"] == record_id
+    assert destination["uri"] in client.get(f"/studies/{record_id}").text

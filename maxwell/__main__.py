@@ -11,7 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description="Maxwell's Hoard")
     parser.add_argument("--port", type=int, default=5243)
     args = parser.parse_args()
-    uvicorn.run(app, host="localhost", port=args.port)
+    uvicorn.run(app, port=args.port)
 
 
 if __name__ == "__main__":
