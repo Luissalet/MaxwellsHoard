@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, geometry_ref, record_address
+from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address
 
 
 def language(request: Request) -> str:
@@ -88,6 +88,15 @@ def geometry_link(ref: dict | None, lang: str) -> str:
     revision = "Revisión" if lang == "es" else "Revision"
     version = f' · {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
     return f'<p>{label} {family_link(ref, lang)}{version}</p>'
+
+
+def stl_link(record_id: str, asset: dict | None, lang: str) -> str:
+    if not asset:
+        return ""
+    label = "Descargar STL de esta revisión" if lang == "es" else "Download STL for this revision"
+    revision = escape(asset["file"]["revision"])
+    return (f'<p><a href="/api/records/{quote(record_id, safe="")}/geometry.stl" data-stl>{label}</a>'
+            f' · <code>{revision}</code></p>')
 
 
 def send_form(record: dict, encoded: str, lang: str) -> str:
@@ -190,14 +199,15 @@ def install_saved_studies(app: FastAPI) -> None:
             unit = escape(metric["unit"])
             values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
             rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
-        both = "".join(f'<li><a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
-                       f'{geometry_link(run["geometry"], lang)}</li>' for run in (result["base"], result["candidate"]))
+        both = "".join(f'<li><strong>{label}</strong> · <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
+                       f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}</li>'
+                       for label, run in zip(columns[1:3], (result["base"], result["candidate"])))
         table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
         download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
         download = "Descargar CSV" if lang == "es" else "Download CSV"
         return page(lang, title, f'{form}<ul class="saved-list">{both}</ul>'
                     f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>'
-                    f'<p><a href="{escape(download_url)}">{download}</a></p>'
+                    f'<p><a href="{escape(download_url)}">{download}</a></p><p id="saved-status" role="status"></p>'
                     f'<div class="saved-table" tabindex="0">{table}</div>')
 
     @app.get("/studies/{record_id}", include_in_schema=False)
@@ -229,7 +239,7 @@ def install_saved_studies(app: FastAPI) -> None:
         privacy = "data-private" if record.get("private") or problem.get("private") else ""
         private_label = ("Elemento privado: no se consulta la memoria." if lang == "es" else
                          "Private item: the memory is not asked.")
-        sources = geometry_link(geometry_ref(record), lang)
+        sources = geometry_link(geometry_ref(record), lang) + stl_link(record_id, geometry_asset(record), lang)
         publish = "Publicar en la memoria central" if lang == "es" else "Publish to central memory"
         publish_button = (f'<button type="button" id="publish-study" data-endpoint="/api/studies/{encoded}/publish">{publish}</button>'
                           if not privacy else "")

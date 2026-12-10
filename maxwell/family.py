@@ -1,5 +1,7 @@
 """Family integration for saved engineering studies."""
 from ipaddress import ip_address
+
+import httpx
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
@@ -9,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
-from .saved_studies import METRICS, geometry_ref
+from .saved_studies import METRICS, geometry_asset, geometry_ref
 
 router = APIRouter()
 RELATED_TIMEOUT_S = 4.0
@@ -159,3 +161,23 @@ def send_saved_study(record_id: str, action: str, body: handoffs.StudySend):
         return handoffs.send_study(record_id, action, body)
     except KeyError:
         return JSONResponse({"status": "failed", "code": "missing"}, status_code=404)
+
+
+
+@router.get("/api/records/{record_id}/geometry.stl")
+def exact_geometry(record_id: str):
+    try:
+        asset = geometry_asset(service.record(record_id))
+    except KeyError:
+        asset = None
+    if not asset:
+        raise HTTPException(404, "This study has no saved STL revision.")
+    try:
+        data = handoffs.exact_mesh(handoffs.Asset.model_validate(asset))
+    except httpx.HTTPError:
+        raise HTTPException(502, "The geometry source is unavailable.") from None
+    if data is None:
+        raise HTTPException(409, "The recorded STL revision is no longer available.")
+    return Response(data, media_type="model/stl", headers={
+        "Content-Disposition": 'attachment; filename="maxwell-geometry.stl"',
+    })

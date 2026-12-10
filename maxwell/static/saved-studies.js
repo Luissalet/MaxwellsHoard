@@ -80,3 +80,29 @@ send?.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+for (const link of document.querySelectorAll('[data-stl]')) {
+  link.addEventListener('click', async (event) => {
+    event.preventDefault();
+    if (link.getAttribute('aria-busy') === 'true') return;
+    link.setAttribute('aria-busy', 'true');
+    status.textContent = spanish ? 'Recuperando el STL…' : 'Retrieving STL…';
+    try {
+      const response = await fetch(link.href);
+      if (response.status === 409) {
+        status.textContent = spanish ? 'La revisión guardada del STL ya no está disponible.' : 'The saved STL revision is no longer available.';
+        return;
+      }
+      if (!response.ok) throw new Error('STL unavailable');
+      const url = URL.createObjectURL(await response.blob());
+      const download = Object.assign(document.createElement('a'), { href: url, download: 'maxwell-geometry.stl' });
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = spanish ? 'STL de la revisión guardada descargado.' : 'STL for the saved revision downloaded.';
+    } catch {
+      status.textContent = spanish ? 'No se ha podido obtener el STL. Puedes volver a intentarlo.' : 'Could not retrieve the STL. You can try again.';
+    } finally {
+      link.removeAttribute('aria-busy');
+    }
+  });
+}

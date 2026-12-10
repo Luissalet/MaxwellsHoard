@@ -27,9 +27,17 @@ def geometry_ref(record: dict) -> dict | None:
     return domain.get("source_ref") or ({"uri": domain["source_uri"]} if domain.get("source_uri") else None)
 
 
+def geometry_asset(record: dict) -> dict | None:
+    inputs = record.get("input") or {}
+    domain = (inputs.get("problem") or {}).get("domain") or {}
+    delivery = inputs.get("delivery") or {}
+    return domain.get("source_asset") or (delivery.get("payload") or {}).get("mesh")
+
+
 def descriptor(record: dict) -> dict:
     return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
-            "uri": record_address(record["id"]), "geometry": geometry_ref(record)}
+            "uri": record_address(record["id"]), "geometry": geometry_ref(record),
+            "geometry_asset": geometry_asset(record)}
 
 
 def compare_saved(base_id: str, candidate_id: str) -> dict:

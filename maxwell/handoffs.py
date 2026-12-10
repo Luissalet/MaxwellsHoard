@@ -109,6 +109,13 @@ def download_mesh(asset: Asset) -> bytes | None:
     return reply.content
 
 
+def exact_mesh(asset: Asset) -> bytes | None:
+    data = download_mesh(asset)
+    if data is None or len(data) != asset.size_bytes or hashlib.sha256(data).hexdigest() != asset.sha256:
+        return None
+    return data
+
+
 def receive_variant(delivery: VariantDelivery) -> dict:
     payload = delivery.payload
     request_id = delivery.request_id
@@ -119,10 +126,10 @@ def receive_variant(delivery: VariantDelivery) -> dict:
     if existing["status"] != "missing":
         return existing
     try:
-        data = download_mesh(payload.mesh)
+        data = exact_mesh(payload.mesh)
     except httpx.HTTPError:
         return failure(request_id, "source_unavailable", True)
-    if data is None or len(data) != payload.mesh.size_bytes or hashlib.sha256(data).hexdigest() != payload.mesh.sha256:
+    if data is None:
         return failure(request_id, "revision_unavailable", True)
 
     try:
@@ -130,6 +137,7 @@ def receive_variant(delivery: VariantDelivery) -> dict:
         imported = profile_from_stl(data, units=payload.unit, name=name)
         profile = imported["profile"]
         profile["domain"]["source_ref"] = delivery.origin.model_dump(exclude_none=True)
+        profile["domain"]["source_asset"] = payload.mesh.model_dump(exclude_none=True)
         problem = service.merge_profile({
             "name": name, "physics": "thermal", "material": payload.material,
             "boundary": [{"edge": edge, "type": "temperature", "value": payload.ambient_c}

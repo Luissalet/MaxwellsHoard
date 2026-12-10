@@ -85,3 +85,23 @@ def test_send_study_persists_confirmed_destination(tmp_path, monkeypatch, action
         assert payload["model"] == model
         assert payload["study"]["revision"] == record_id
     assert destination["uri"] in client.get(f"/studies/{record_id}").text
+
+
+def test_download_exact_stl_revision_from_saved_study(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    mesh, args = variant_payload("sample-1", "r1", 1)
+    asset = args["payload"]["mesh"]
+    record_id = service._save("solve", {"delivery": args}, {"physics": "thermal"})
+    seen = []
+
+    def download(requested):
+        seen.append(requested.file.revision)
+        return mesh if len(seen) == 1 else b"changed"
+
+    monkeypatch.setattr(handoffs, "download_mesh", download)
+    client = TestClient(app)
+    path = f"/api/records/{record_id}/geometry.stl"
+    response = client.get(path)
+    assert response.content == mesh and response.headers["content-type"] == "model/stl"
+    assert client.get(path).status_code == 409
+    assert seen == [asset["file"]["revision"]] * 2
