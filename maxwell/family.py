@@ -180,6 +180,19 @@ def send_saved_comparison(body: handoffs.ComparisonSend):
         raise HTTPException(422, str(error)) from None
 
 
+@router.get("/api/records/{record_id}/refinement.csv")
+def download_refinement(record_id: str):
+    try:
+        record = service.record(record_id)
+    except KeyError:
+        raise HTTPException(404, "Saved study not found.") from None
+    if record["kind"] != "refinement":
+        raise HTTPException(404, "This study has no refinement measurements.")
+    return Response(handoffs.refinement_csv(record), media_type="text/csv", headers={
+        "Content-Disposition": 'attachment; filename="maxwell-refinement.csv"',
+    })
+
+
 @router.get("/api/records/{record_id}/report.md")
 def download_study_report(record_id: str):
     try:

@@ -225,6 +225,18 @@ def maxwell_save_comparison(base_id: str, candidate_id: str) -> dict:
         return {"status": "invalid", "error": "Saved study not found."}
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def maxwell_refinement_csv(record_id: str) -> dict:
+    """Get CSV measurements with units and mesh details for a saved refinement study."""
+    try:
+        record = service.record(record_id)
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+    if record["kind"] != "refinement":
+        return {"status": "invalid", "error": "This study has no refinement measurements."}
+    return {"uri": record["uri"], "csv": handoffs.refinement_csv(record).decode()}
+
+
 @mcp.tool()
 def maxwell_send_comparison(base_id: str, candidate_id: str, project: handoffs.Ref | None = None,
                             scope: dict | None = None) -> dict:

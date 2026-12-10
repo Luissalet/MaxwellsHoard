@@ -170,7 +170,10 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
     is_solve = record.get("kind") == "solve"
     report_label = "Guardar informe en el proyecto" if spanish else "Save report to project"
     report = f'<button name="action" value="report">{report_label}</button>' if not candidate else ""
-    make_dataset = f'<button name="action" value="dataset">{dataset}</button>' if is_solve else ""
+    if record.get("kind") == "refinement":
+        dataset = "Enviar mediciones de malla" if spanish else "Send mesh measurements"
+    make_dataset = (f'<button name="action" value="dataset">{dataset}</button>'
+                    if is_solve or record.get("kind") == "refinement" else "")
     geometry = geometry_ref(record) or {}
     attachment = f"""<label>{design_address}<input name="design" placeholder="hoard://shannon/record/…"></label>
 <label>{design_revision}<input name="design_revision"></label>
@@ -362,6 +365,8 @@ def refinement_summary(record: dict, lang: str) -> str:
     back = f'<p><a href="{study_url(origin["id"])}">{origin_label}</a></p>' if origin.get("id") else ""
     title = "Convergencia de malla" if spanish else "Mesh convergence"
     measurements = "Mediciones por nivel" if spanish else "Measurements by level"
+    download = "Descargar mediciones CSV" if spanish else "Download measurements CSV"
+    csv_url = f'/api/records/{quote(record["id"], safe="")}/refinement.csv'
     columns = ("Magnitud", "Variación final", "Error estimado", "Orden", "Estado") if spanish else (
         "Quantity", "Last change", "Estimated error", "Order", "Status")
     levels = ("Nivel", "Tamaño (m)", "Incógnitas") if spanish else ("Level", "Size (m)", "Unknowns")
@@ -383,7 +388,7 @@ def refinement_summary(record: dict, lang: str) -> str:
     level_head = "".join(f'<th scope="col">{escape(label)}</th>' for label in (*levels, *(label for _, label, _ in quantities)))
     return f"""<section><h2>{title}</h2>{back}
 <div class="saved-table" tabindex="0"><table><thead><tr>{summary_head}</tr></thead><tbody>{"".join(summary_rows)}</tbody></table></div>
-<h3>{measurements}</h3>
+<h3>{measurements}</h3><p><a href="{csv_url}">{download}</a></p>
 <div class="saved-table" tabindex="0"><table><thead><tr>{level_head}</tr></thead><tbody>{"".join(level_rows)}</tbody></table></div></section>"""
 
 

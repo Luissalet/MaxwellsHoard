@@ -16,7 +16,7 @@ from .geometry_import import profile_from_stl
 from .hoard_link import fam_open, family as hub
 from .hoard_link._famsvc import call_tool
 from .model import ProblemError
-from .saved_studies import METRICS, compare_saved, geometry_ref, study_context, study_report
+from .saved_studies import METRICS, compare_saved, geometry_ref, refinement_quantity, study_context, study_report
 
 
 class Ref(BaseModel):
@@ -200,6 +200,24 @@ def measurement_table(record: dict) -> bytes:
     return stream.getvalue().encode()
 
 
+REFINEMENT_COLUMNS = (
+    ("sample", "text"), ("quantity", "text"), ("unit", "text"), ("refinement_factor", "number"),
+    ("mesh_size_m", "number"), ("unknowns", "integer"), ("value", "number"),
+)
+
+
+def refinement_csv(record: dict) -> bytes:
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow([name for name, _ in REFINEMENT_COLUMNS])
+    for index, level in enumerate(record["output"]["levels"], start=1):
+        for quantity, value in level["values"].items():
+            _, unit = refinement_quantity(quantity)
+            writer.writerow((f"{index}:{quantity}", quantity, unit, level["refine"], level["size"],
+                             level["unknowns"], value))
+    return stream.getvalue().encode()
+
+
 def upload_project_file(project_ref: Ref, request_id: str, filename: str, content: bytes) -> dict | None:
     project = fam_open.parse(project_ref.uri)
     if not project or project["app"] != "atlas" or project["kind"] != "project":
@@ -214,7 +232,8 @@ def upload_project_file(project_ref: Ref, request_id: str, filename: str, conten
     return {"uri": file["uri"], "revision": file["revision"]}
 
 
-def upload_table(project_ref: Ref, request_id: str, filename: str, content: bytes, columns: tuple) -> dict | None:
+def upload_table(project_ref: Ref, request_id: str, filename: str, content: bytes, columns: tuple,
+                 row_key: str = "quantity") -> dict | None:
     file = upload_project_file(project_ref, request_id, filename, content)
     if file is None:
         return None
@@ -222,7 +241,7 @@ def upload_table(project_ref: Ref, request_id: str, filename: str, content: byte
         "table": {"file": file, "mime": "text/csv",
                   "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)},
         "columns": [{"name": name, "type": kind} for name, kind in columns],
-        "row_key": "quantity",
+        "row_key": row_key,
     }
 
 
@@ -242,7 +261,8 @@ def send_study(record_id: str, action: str, arguments: StudySend, *, language: s
     if action == "report":
         return send_report(record, arguments.project, language)
     request_id = digest({"record": record_id, "action": action, "arguments": arguments.model_dump()})
-    if record["kind"] != "solve":
+    refinement_dataset = record["kind"] == "refinement" and action == "dataset"
+    if record["kind"] != "solve" and not refinement_dataset:
         return failure(request_id, "needs_solve")
     for receipt in sent_receipts(record_id):
         if receipt["request_id"] == request_id:
@@ -250,8 +270,12 @@ def send_study(record_id: str, action: str, arguments: StudySend, *, language: s
     configure()
     if action == "dataset":
         target, tool, kind = "nightingale", "dataset_from_revision", "dataset"
-        columns = (("quantity", "text"), ("value", "number"), ("unit", "text"))
-        payload = upload_table(arguments.project, request_id, f"{record_id}.csv", measurement_table(record), columns)
+        if refinement_dataset:
+            payload = upload_table(arguments.project, request_id, f"{record_id}.csv", refinement_csv(record),
+                                   REFINEMENT_COLUMNS, row_key="sample")
+        else:
+            columns = (("quantity", "text"), ("value", "number"), ("unit", "text"))
+            payload = upload_table(arguments.project, request_id, f"{record_id}.csv", measurement_table(record), columns)
         if payload is None:
             return failure(request_id, "table_unavailable", True)
     elif action == "enclosure":

@@ -197,3 +197,36 @@ def test_study_report_download_matches_saved_project_file(tmp_path, monkeypatch)
     assert client.post(url, json={}).json() == first
     assert received == [download.content]
     assert first["result"]["uri"] in client.get(f"/studies/{record_id}").text
+
+
+def test_refinement_csv_is_the_same_locally_and_in_the_dataset(tmp_path, monkeypatch):
+    import base64
+    import csv
+    import io
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("board_ventilation")["problem"]
+    problem["project_context"] = {"project": {"uri": "hoard://atlas/project/example", "revision": "1"},
+                                  "scope": {"sphere": "work"}}
+    study = service.study_refinement(problem, levels=(.5, 1))
+    record_id = study["record_id"]
+    captured = []
+
+    def upload(app_id, operation, arguments, timeout_s):
+        if operation == "atlas_file_upload":
+            captured.append(base64.b64decode(arguments["data"]))
+            return {"ok": True, "data": {"file": {"uri": "hoard://atlas/file/mesh", "revision": "1"}}}
+        captured.append(arguments["payload"]["row_key"])
+        return {"ok": True, "data": {"status": "done", "request_id": arguments["request_id"],
+                                     "result": {"uri": "hoard://nightingale/dataset/mesh", "revision": "1"}}}
+
+    monkeypatch.setattr(handoffs, "call_tool", upload)
+    client = TestClient(app)
+    download = client.get(f"/api/records/{record_id}/refinement.csv")
+    sent = client.post(f"/api/studies/{record_id}/send/dataset", json={}).json()
+    assert sent["status"] == "done" and captured == [download.content, "sample"]
+    rows = list(csv.DictReader(io.StringIO(download.text)))
+    assert [float(row["refinement_factor"]) for row in rows] == [.5, 1]
+    assert len({row["sample"] for row in rows}) == 2
+    assert {row["unit"] for row in rows} == {"°C"}
+    assert float(rows[1]["mesh_size_m"]) < float(rows[0]["mesh_size_m"])
