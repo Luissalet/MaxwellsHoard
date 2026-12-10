@@ -40,7 +40,7 @@ Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno vir
 
 Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
 
-La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación muestra primero las diferencias, enlaza las revisiones de geometría y se puede descargar en CSV. Desde la ficha se puede recalcular el mapa con la entrada y el refinamiento guardados sin crear otro registro. En un cálculo térmico, «Probar otra carga térmica» añade potencia a toda la placa o a una zona rectangular y abre la comparación del nuevo caso con el original. El selector sugiere el cálculo base y muestra los candidatos de la misma física.
+La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación muestra primero las diferencias, enlaza las revisiones de geometría y se puede descargar en CSV. Desde la ficha se puede recalcular el mapa con la entrada y el refinamiento guardados sin crear otro registro. En un cálculo térmico, «Probar otra carga térmica» añade potencia a toda la placa o a una zona rectangular y abre la comparación del nuevo caso con el original. El selector sugiere el cálculo base y muestra los candidatos de la misma física. En elasticidad, «Probar otra fuerza» aplica una fuerza adicional en N a un borde o tramo y compara el nuevo caso con el original. Desde un estudio de variantes o diseño inverso se puede resolver una variante guardada con sus cambios y malla, conservando el enlace al estudio de origen.
 
 ## API HTTP
 
@@ -59,6 +59,9 @@ La interfaz utiliza el idioma del navegador para los controles en castellano e i
 | POST | `/api/references/{case}` | Ejecuta una referencia con el parámetro de consulta `refine` opcional |
 | GET | `/api/records`, `/api/records/{id}` | estudios guardados |
 | GET | `/api/studies/compare`, `/api/studies/compare.csv` | comparación guardada o CSV |
+| POST | `/api/records/{id}/variant-solve` | resolver y guardar una variante del estudio |
+| POST | `/api/records/{id}/elastic-case` | guardar un caso con fuerza adicional en un borde |
+| GET | `/api/records/{id}/report.md` | descargar un informe del estudio en Markdown |
 | POST | `/api/records/{id}/thermal-case` | guardar un caso con potencia adicional y enlazar su base |
 | POST | `/api/studies/comparison/dataset` | enviar una comparación como conjunto de datos |
 | POST | `/api/records/{id}/replay` | recalcular el mapa de un cálculo guardado |
@@ -82,7 +85,7 @@ Al subir un STL con `units` distinto de `mm`, la importación interpreta el valo
 
 El panel usa `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` y `/api/copilot/launcher.js`. Usa `MAXWELL_FAUSTUS_URL` o la variable compartida `HOARD_FAUSTUS_URL` para indicar la dirección preferida de Faustus. Usa `HOARD_FAUSTUS_TOKEN` si la conexión a Faustus requiere un token y `HOARD_HUB_URL` para indicar la dirección del Hub para la detección alternativa.
 
-Los registros, ejemplos y referencias analíticas se abren por su dirección de familia. Desde la ficha se puede copiar la dirección, ver elementos relacionados, publicar el resumen en la memoria central y conservar los enlaces confirmados al enviar medidas, convertir una comparación en un conjunto de datos o adjuntar una carcasa estudiada a un diseño electrónico. El conjunto de datos de una comparación incluye las dos referencias de estudio, sus revisiones de geometría, los valores y sus diferencias.
+Los registros, ejemplos y referencias analíticas se abren por su dirección de familia. Desde la ficha se puede copiar la dirección, ver elementos relacionados, publicar el resumen en la memoria central y conservar los enlaces confirmados al enviar medidas, convertir una comparación en un conjunto de datos o adjuntar una carcasa estudiada a un diseño electrónico. El conjunto de datos de una comparación incluye las dos referencias de estudio, sus revisiones de geometría, los valores y sus diferencias. Desde la ficha se puede descargar el informe Markdown con las magnitudes, la geometría y los datos exactos de entrada y salida, o guardar el mismo informe como archivo del proyecto en Atlas.
 
 La importación admite el ID o la dirección de familia de un modelo. El perfil conserva la referencia y la revisión de la geometría. Si la variante llegó como un archivo revisado desde un proyecto, la ficha permite descargar los bytes de ese STL. El proyecto y el ámbito se mantienen al modificar el problema y guardar otro cálculo, de modo que se pueden enviar sus medidas desde la nueva ficha. Al recibir una revisión STL de un proyecto, Maxwell guarda un cálculo térmico base con la temperatura ambiente indicada en los bordes exteriores y sin fuentes aplicadas de calor.
 
@@ -91,9 +94,9 @@ MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell d
 | Grupo | Herramientas |
 | --- | --- |
 | Lecturas puras (indicación de solo lectura, usables en modo Plan de Faustus) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
-| Cálculo y estudios | `maxwell_solve`, `maxwell_thermal_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
+| Cálculo y estudios | `maxwell_solve`, `maxwell_solve_variant`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | Referencias y geometría | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Registros | `maxwell_records`, `maxwell_compare_saved`, `maxwell_replay_solve` |
+| Registros | `maxwell_records`, `maxwell_compare_saved`, `maxwell_replay_solve`, `maxwell_study_report` |
 | Entregas de familia | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` |
 
 `maxwell_solve` devuelve un resultado resumido y el ID del registro al completar un cálculo. `maxwell_import_geometry` admite un ID de modelo o un `stl_path` local. `maxwell_records` lista estudios o lee un registro por ID.
