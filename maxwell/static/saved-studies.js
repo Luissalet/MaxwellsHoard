@@ -39,6 +39,29 @@ publish?.addEventListener('click', async () => {
 });
 
 const send = document.querySelector('#send-study');
+const sendStatus = document.querySelector('#send-status');
+const deliveries = document.querySelector('#confirmed-deliveries');
+const projectOptions = send?.querySelector('.study-project');
+for (const field of projectOptions?.querySelectorAll('input') || []) {
+  field.addEventListener('invalid', () => { projectOptions.open = true; });
+}
+
+function showDelivery(answer) {
+  const list = deliveries.querySelector('ul');
+  if (![...list.children].some((item) => item.dataset.delivery === answer.request_id)) {
+    const item = document.createElement('li');
+    item.dataset.delivery = answer.request_id;
+    const link = document.createElement('hoard-links');
+    const result = answer.result;
+    const locator = result.locator ? '#' + encodeURIComponent(result.locator) : '';
+    link.textContent = result.uri + locator;
+    const revision = document.createElement('code');
+    revision.textContent = result.revision;
+    item.append(link, ' · ', revision);
+    list.append(item);
+  }
+  deliveries.hidden = false;
+}
 send?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.submitter;
@@ -47,35 +70,39 @@ send?.addEventListener('submit', async (event) => {
   const design = fields.get('design');
   const revision = fields.get('design_revision');
   if (button.value === 'enclosure' && (!design || !revision)) {
-    status.textContent = spanish ? 'Indica la dirección y la revisión del diseño.' : 'Enter the design address and revision.';
-    status.scrollIntoView({ block: 'nearest' });
+    sendStatus.textContent = spanish ? 'Indica la dirección y la revisión del diseño.' : 'Enter the design address and revision.';
+    sendStatus.scrollIntoView({ block: 'nearest' });
     return;
   }
+  const inherited = send.dataset.inherited === 'true'
+    && fields.get('project') === send.elements.project.defaultValue
+    && fields.get('project_revision') === send.elements.project_revision.defaultValue;
   const body = {
-    project: { uri: fields.get('project'), revision: fields.get('project_revision') },
-    scope: { sphere: fields.get('sphere') },
+    project: inherited ? null : { uri: fields.get('project'), revision: fields.get('project_revision') },
+    scope: inherited && fields.get('sphere') === send.dataset.sphere ? null : { sphere: fields.get('sphere') },
     design: button.value === 'enclosure' ? { uri: design, revision } : null,
   };
   button.disabled = true;
-  status.textContent = spanish ? 'Enviando…' : 'Sending…';
-  status.scrollIntoView({ block: 'nearest' });
+  sendStatus.textContent = spanish ? 'Enviando…' : 'Sending…';
+  sendStatus.scrollIntoView({ block: 'nearest' });
   try {
     const response = await fetch(send.dataset.endpoint + '/' + button.value, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const answer = await response.json();
     if (answer.status === 'done') {
-      location.reload();
+      showDelivery(answer);
+      sendStatus.textContent = spanish ? 'Entrega confirmada.' : 'Delivery confirmed.';
     } else if (answer.status === 'pending') {
-      status.textContent = spanish ? 'La aplicación de destino está preparando la entrega.' : 'The destination app is preparing the delivery.';
+      sendStatus.textContent = spanish ? 'La aplicación de destino está preparando la entrega.' : 'The destination app is preparing the delivery.';
     } else {
       const unavailable = ['tool_missing', 'app_down', 'app_missing'].includes(answer.code);
-      status.textContent = unavailable
+      sendStatus.textContent = unavailable
         ? (spanish ? 'La acción no está disponible en la aplicación de destino.' : 'This action is unavailable in the destination app.')
         : (spanish ? 'No se ha podido confirmar la entrega. Puedes volver a intentarlo.' : 'Delivery could not be confirmed. You can try again.');
     }
   } catch {
-    status.textContent = spanish ? 'No se ha podido confirmar la entrega.' : 'Delivery could not be confirmed.';
+    sendStatus.textContent = spanish ? 'No se ha podido confirmar la entrega.' : 'Delivery could not be confirmed.';
   } finally {
     button.disabled = false;
   }

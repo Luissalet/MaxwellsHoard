@@ -654,7 +654,7 @@ async function openRecord(id) {
   let title;
   try {
     const rec = await api('/api/records/' + encodeURIComponent(id));
-    if (rec.input?.problem) $('#problem').value = JSON.stringify(rec.input.problem, null, 2);
+    if (rec.editable_problem) $('#problem').value = JSON.stringify(rec.editable_problem, null, 2);
     if (Array.isArray(rec.input?.variants)) $('#variants').value = JSON.stringify(rec.input.variants, null, 2);
     if (rec.kind === 'search') {
       const { problem, ...search } = rec.input;

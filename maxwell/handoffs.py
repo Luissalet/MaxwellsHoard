@@ -16,7 +16,7 @@ from .geometry_import import profile_from_stl
 from .hoard_link import fam_open, family as hub
 from .hoard_link._famsvc import call_tool
 from .model import ProblemError
-from .saved_studies import METRICS, geometry_ref
+from .saved_studies import METRICS, geometry_ref, study_context
 
 
 class Ref(BaseModel):
@@ -138,8 +138,10 @@ def receive_variant(delivery: VariantDelivery) -> dict:
         profile = imported["profile"]
         profile["domain"]["source_ref"] = delivery.origin.model_dump(exclude_none=True)
         profile["domain"]["source_asset"] = payload.mesh.model_dump(exclude_none=True)
+        profile["domain"]["source_unit"] = payload.unit
         problem = service.merge_profile({
             "name": name, "physics": "thermal", "material": payload.material,
+            "project_context": {"project": delivery.project.model_dump(exclude_none=True), "scope": delivery.scope},
             "boundary": [{"edge": edge, "type": "temperature", "value": payload.ambient_c}
                          for edge in ("left", "right", "bottom", "top")],
         }, profile)
@@ -162,8 +164,8 @@ def receive_variant(delivery: VariantDelivery) -> dict:
 
 
 class StudySend(BaseModel):
-    project: Ref
-    scope: dict
+    project: Ref | None = None
+    scope: dict | None = None
     design: Ref | None = None
 
 
@@ -216,6 +218,12 @@ def table_payload(record: dict, arguments: StudySend, request_id: str) -> dict |
 
 def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
     record = service.record(record_id)
+    context = study_context(record)
+    project = arguments.project or (Ref.model_validate(context["project"]) if context.get("project") else None)
+    if project is None:
+        return failure("", "missing_project")
+    scope = arguments.scope if arguments.scope is not None else context.get("scope", {})
+    arguments = arguments.model_copy(update={"project": project, "scope": scope})
     request_id = digest({"record": record_id, "action": action, "arguments": arguments.model_dump()})
     if record["kind"] != "solve":
         return failure(request_id, "needs_solve")
@@ -233,7 +241,8 @@ def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
         model = geometry_ref(record)
         if not arguments.design or not model or not model.get("revision"):
             return failure(request_id, "missing_design_or_geometry")
-        unit = (record["output"].get("delivery_details") or {}).get("unit", "mm")
+        domain = (record["input"].get("problem") or {}).get("domain") or {}
+        unit = domain.get("source_unit") or (record["output"].get("delivery_details") or {}).get("unit", "mm")
         payload = {"design": arguments.design.model_dump(exclude_none=True), "model": model,
                    "study": native_ref(record_id), "unit": unit}
     else:

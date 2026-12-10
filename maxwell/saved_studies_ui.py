@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address
+from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, study_context
 
 
 def language(request: Request) -> str:
@@ -103,11 +103,11 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
     if record.get("kind") != "solve" or record.get("private"):
         return ""
     spanish = lang == "es"
-    delivery = (record.get("input") or {}).get("delivery") or {}
-    project = delivery.get("project") or {}
+    context = study_context(record)
+    project = context.get("project") or {}
     project_label = "Dirección del proyecto" if spanish else "Project address"
     revision_label = "Revisión del proyecto" if spanish else "Project revision"
-    scope = delivery.get("scope") or {}
+    scope = context.get("scope") or {}
     sphere = scope.get("sphere") or "personal"
     sphere_label = "Ámbito" if spanish else "Scope"
     heading = "Enviar a la familia" if spanish else "Send across the family"
@@ -119,22 +119,28 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
     choices = (("personal", "Personal"), ("work", "Trabajo" if spanish else "Work"), ("freelance", "Freelance"))
     options = "".join(f'<option value="{value}" {"selected" if value == sphere else ""}>{label}</option>'
                       for value, label in choices)
-    targets = "".join(f'<li>{family_link(receipt["result"], lang)}'
+    targets = "".join(f'<li data-delivery="{escape(receipt["request_id"])}">{family_link(receipt["result"], lang)}'
                       f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
                       for receipt in handoffs.sent_receipts(record["id"]))
     geometry = geometry_ref(record) or {}
     attachment = f"""<label>{design_address}<input name="design" placeholder="hoard://shannon/record/…"></label>
 <label>{design_revision}<input name="design_revision"></label>
 <button name="action" value="enclosure">{enclosure}</button>""" if geometry.get("revision") else ""
-    receipts = f"<h3>{confirmed}</h3><ul>{targets}</ul>" if targets else ""
+    project_label_short = "Proyecto y ámbito" if spanish else "Project and scope"
+    default = "true" if project else "false"
     return f"""<section class="saved-send"><h2>{heading}</h2>
-<form id="send-study" data-endpoint="/api/studies/{encoded}/send">
+<form id="send-study" data-endpoint="/api/studies/{encoded}/send" data-inherited="{default}" data-sphere="{escape(sphere)}">
+<button name="action" value="dataset">{dataset}</button>
+{attachment}
+<details class="study-project" {"open" if not project else ""}>
+<summary>{project_label_short}</summary>
 <label>{project_label}<input name="project" placeholder="hoard://atlas/project/…" value="{escape(project.get("uri", ""))}" required></label>
 <label>{revision_label}<input name="project_revision" value="{escape(project.get("revision", ""))}" required></label>
 <label>{sphere_label}<select name="sphere">{options}</select></label>
-<button name="action" value="dataset">{dataset}</button>
-{attachment}
-</form>{receipts}</section>"""
+</details>
+</form>
+<p id="send-status" role="status"></p>
+<div id="confirmed-deliveries" {"" if targets else "hidden"}><h3>{confirmed}</h3><ul>{targets}</ul></div></section>"""
 
 
 def number(value: float) -> str:

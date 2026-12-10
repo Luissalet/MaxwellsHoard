@@ -26,3 +26,6 @@
 .saved-send form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .saved-send label, .saved-send input, .saved-send select { display: block; min-width: 0; max-width: 100%; }
 .saved-send input, .saved-send select, .saved-send button { min-height: 2.5rem; font: inherit; }
+.study-project { flex-basis: 100%; }
+.study-project summary { width: fit-content; cursor: pointer; }
+.study-project label { margin-block: .6rem; }

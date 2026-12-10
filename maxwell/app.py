@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from . import family, service
 from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
-from .saved_studies import replay_solve
+from .saved_studies import editable_problem, replay_solve
 from .saved_studies_ui import install_saved_studies
 from .localization import preferred_language, request_language
 
@@ -187,7 +187,7 @@ def record(record_id: str, response: Response):
     except (OSError, ValueError):
         raise HTTPException(500, "saved record could not be read") from None
     response.headers["Cache-Control"] = "no-store"
-    return {**record, "related": family.related_title(record) is not None}
+    return {**record, "editable_problem": editable_problem(record), "related": family.related_title(record) is not None}
 
 
 install_saved_studies(app)

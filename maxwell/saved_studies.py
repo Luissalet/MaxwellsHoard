@@ -34,6 +34,24 @@ def geometry_asset(record: dict) -> dict | None:
     return domain.get("source_asset") or (delivery.get("payload") or {}).get("mesh")
 
 
+def study_context(record: dict) -> dict:
+    inputs = record.get("input") or {}
+    problem = inputs.get("problem") or {}
+    delivery = inputs.get("delivery") or {}
+    return problem.get("project_context") or {key: delivery[key] for key in ("project", "scope") if key in delivery}
+
+
+def editable_problem(record: dict) -> dict | None:
+    inputs = record.get("input") or {}
+    problem = inputs.get("problem")
+    if not problem or not inputs.get("delivery"):
+        return problem
+    delivery = inputs["delivery"]
+    domain = {**(problem.get("domain") or {}), "source_asset": geometry_asset(record),
+              "source_unit": delivery["payload"]["unit"]}
+    return {**problem, "domain": domain, "project_context": study_context(record)}
+
+
 def descriptor(record: dict) -> dict:
     return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
             "uri": record_address(record["id"]), "geometry": geometry_ref(record),

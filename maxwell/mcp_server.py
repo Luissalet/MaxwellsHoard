@@ -87,7 +87,10 @@ def maxwell_records(record_id: str | None = None, limit: int = 50) -> dict | lis
     """List saved studies with family addresses, or read one with its exact input, output and assumptions."""
     if record_id:
         try:
-            return service.record(record_id)
+            from .saved_studies import editable_problem
+
+            record = service.record(record_id)
+            return {**record, "editable_problem": editable_problem(record)}
         except KeyError:
             return {"status": "invalid", "error": f"unknown record {record_id}"}
     return service.records(limit)
@@ -142,8 +145,8 @@ def family_delivery_get(request_id: str) -> dict:
 
 
 @mcp.tool()
-def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref,
-                       scope: dict, design: handoffs.Ref | None = None) -> dict:
+def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref | None = None,
+                       scope: dict | None = None, design: handoffs.Ref | None = None) -> dict:
     """Send saved measurements as a dataset or attach a studied enclosure to an electronic design."""
     try:
         return handoffs.send_study(record_id, action, handoffs.StudySend(project=project, scope=scope, design=design))

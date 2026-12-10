@@ -105,3 +105,31 @@ def test_download_exact_stl_revision_from_saved_study(tmp_path, monkeypatch):
     assert response.content == mesh and response.headers["content-type"] == "model/stl"
     assert client.get(path).status_code == 409
     assert seen == [asset["file"]["revision"]] * 2
+
+
+def test_recalculated_study_keeps_project_context_for_direct_send(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    mesh, args = variant_payload("sample-1", "r1", 1)
+    args["scope"] = {"sphere": "work", "project": "prototype", "world": "lab"}
+    monkeypatch.setattr(handoffs, "download_mesh", lambda asset: mesh)
+    client = TestClient(app)
+    receipt = client.post("/api/family/from-variant", json=args).json()
+    origin = receipt["result"]["revision"]
+    problem = client.get(f"/api/records/{origin}").json()["editable_problem"]
+    problem["name"] = "Updated sample plate"
+    current = client.post("/api/solve", json={"problem": problem, "field": False}).json()["record_id"]
+    assert client.get(f"/api/records/{current}/geometry.stl").content == mesh
+    calls = []
+
+    def call(app_id, operation, arguments, timeout_s):
+        if operation == "atlas_file_upload":
+            return {"ok": True, "data": {"file": {"uri": "hoard://atlas/file/measurements", "revision": "1"}}}
+        calls.append(arguments)
+        return {"ok": True, "data": {"status": "done", "request_id": arguments["request_id"],
+                                     "result": {"uri": "hoard://nightingale/dataset/measurements", "revision": "1"}}}
+
+    monkeypatch.setattr(handoffs, "call_tool", call)
+    response = client.post(f"/api/studies/{current}/send/dataset", json={}).json()
+    assert response["status"] == "done"
+    assert calls[0]["project"] == args["project"]
+    assert calls[0]["scope"] == args["scope"]
