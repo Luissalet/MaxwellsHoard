@@ -40,7 +40,7 @@ Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno vir
 
 Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
 
-La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación muestra primero las diferencias, enlaza las revisiones de geometría y se puede descargar en CSV. Desde la ficha se puede recalcular el mapa con la entrada y el refinamiento guardados sin crear otro registro. En un cálculo térmico, «Probar otra carga térmica» añade potencia a toda la placa o a una zona rectangular y abre la comparación del nuevo caso con el original. El selector sugiere el cálculo base y muestra los candidatos de la misma física. En elasticidad, «Probar otra fuerza» aplica una fuerza adicional en N a un borde o tramo y compara el nuevo caso con el original. Desde un estudio de variantes o diseño inverso se puede resolver una variante guardada con sus cambios y malla, conservando el enlace al estudio de origen.
+La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación muestra primero las diferencias, enlaza las revisiones de geometría y se puede descargar en CSV. Desde la ficha se puede recalcular el mapa con la entrada y el refinamiento guardados sin crear otro registro. En un cálculo térmico, «Probar otra carga térmica» añade potencia a toda la placa o a una zona rectangular y abre la comparación del nuevo caso con el original. El selector sugiere el cálculo base y muestra los candidatos de la misma física. En elasticidad, «Probar otra fuerza» aplica una fuerza adicional en N a un borde o tramo y compara el nuevo caso con el original. Desde un estudio de variantes o diseño inverso se puede resolver una variante guardada con sus cambios y malla, conservando el enlace al estudio de origen. El barrido térmico prueba varias potencias adicionales sobre la placa entera y conserva una fila por potencia con la temperatura máxima y el cumplimiento de requisitos. La comparación muestra los cambios de entrada y se puede guardar con una dirección de familia que abre el resultado y sus dos referencias.
 
 ## API HTTP
 
@@ -59,6 +59,8 @@ La interfaz utiliza el idioma del navegador para los controles en castellano e i
 | POST | `/api/references/{case}` | Ejecuta una referencia con el parámetro de consulta `refine` opcional |
 | GET | `/api/records`, `/api/records/{id}` | estudios guardados |
 | GET | `/api/studies/compare`, `/api/studies/compare.csv` | comparación guardada o CSV |
+| POST | `/api/records/{id}/power-sweep` | barrer potencias adicionales sobre la placa |
+| POST | `/api/studies/compare/save` | guardar una comparación con dirección de familia |
 | POST | `/api/records/{id}/variant-solve` | resolver y guardar una variante del estudio |
 | POST | `/api/records/{id}/elastic-case` | guardar un caso con fuerza adicional en un borde |
 | GET | `/api/records/{id}/report.md` | descargar un informe del estudio en Markdown |
@@ -94,9 +96,9 @@ MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell d
 | Grupo | Herramientas |
 | --- | --- |
 | Lecturas puras (indicación de solo lectura, usables en modo Plan de Faustus) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
-| Cálculo y estudios | `maxwell_solve`, `maxwell_solve_variant`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
+| Cálculo y estudios | `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | Referencias y geometría | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Registros | `maxwell_records`, `maxwell_compare_saved`, `maxwell_replay_solve`, `maxwell_study_report` |
+| Registros | `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_study_report` |
 | Entregas de familia | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` |
 
 `maxwell_solve` devuelve un resultado resumido y el ID del registro al completar un cálculo. `maxwell_import_geometry` admite un ID de modelo o un `stl_path` local. `maxwell_records` lista estudios o lee un registro por ID.
