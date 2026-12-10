@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import family, service
-from .hoard_link import fam_open, family as hub
+from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
 from .saved_studies_ui import install_saved_studies
 from .localization import preferred_language, request_language
@@ -178,5 +178,3 @@ def record(record_id: str, response: Response):
 
 
 install_saved_studies(app)
-hub.install_fastapi(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")),
-                    contract=True, token=False)

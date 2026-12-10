@@ -179,3 +179,28 @@ def test_family_navigation_and_related_states(chromium, workbench, width, locale
         assert "Equipment bracket" in json.loads(page.locator("#problem").input_value())["name"]
         assert_no_horizontal_overflow(page)
         assert not problems, problems
+
+
+def test_saved_comparison_workflow_at_mobile_width(chromium, workbench):
+    host, state = workbench
+    state["mode"] = "empty"
+    with chromium.new_context(viewport={"width": 390, "height": 844}, locale="es-ES",
+                              accept_downloads=True) as context:
+        page = context.new_page()
+        page.goto(host)
+        page.get_by_role("link", name="Comparar estudios guardados").click()
+        page.get_by_role("textbox", name="Buscar por nombre").fill("Ventilated ceramic")
+        page.get_by_role("button", name="Buscar", exact=True).click()
+        assert page.locator(".saved-list li").count() == 1
+        page.locator('select[name="base"]').select_option("bracket")
+        page.locator('select[name="candidate"]').select_option("bracket-long")
+        page.get_by_role("button", name="Comparar", exact=True).click()
+        assert "Temperatura máxima" in page.locator("tbody").inner_text()
+        assert_no_horizontal_overflow(page)
+        with page.expect_download() as downloaded:
+            page.get_by_role("link", name="Descargar CSV").click()
+        assert "max_temperature" in downloaded.value.path().read_text(encoding="utf-8")
+        page.locator('.saved-list a[href="/studies/bracket"]').click()
+        page.get_by_role("button", name="Publicar en la memoria central").wait_for()
+        page.get_by_role("button", name="Crear conjunto de datos").wait_for()
+        assert_no_horizontal_overflow(page)

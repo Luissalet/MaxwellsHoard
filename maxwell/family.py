@@ -2,9 +2,9 @@
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
@@ -117,6 +117,40 @@ class ReceiptRequest(BaseModel):
 def get_delivery(body: ReceiptRequest):
     """Read the receipt for a family delivery received by Maxwell."""
     return handoffs.incoming_receipt(body.request_id)
+
+
+class AgentCall(BaseModel):
+    tool: str = ""
+    name: str = ""
+    arguments: dict
+
+
+AGENT_TOOLS = {
+    "maxwell_from_variant": (handoffs.VariantDelivery, receive_variant, False),
+    "family_delivery_get": (ReceiptRequest, get_delivery, True),
+}
+
+
+@router.get("/api/agent/tools")
+def agent_tools():
+    return {"contract": "shared", "app": "maxwell", "tools": [
+        {"name": name, "description": handler.__doc__,
+         "inputSchema": schema.model_json_schema(), "annotations": {"readOnlyHint": read_only}}
+        for name, (schema, handler, read_only) in AGENT_TOOLS.items()
+    ]}
+
+
+@router.post("/api/agent/call")
+def agent_call(call: AgentCall):
+    target = AGENT_TOOLS.get(call.tool or call.name)
+    if target is None:
+        raise HTTPException(404, "Unknown tool")
+    schema, handler, _ = target
+    try:
+        arguments = schema.model_validate(call.arguments)
+    except ValidationError:
+        raise HTTPException(422, "Invalid tool arguments") from None
+    return handler(arguments)
 
 
 @router.post("/api/studies/{record_id}/send/{action}")

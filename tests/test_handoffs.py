@@ -30,7 +30,10 @@ def test_receive_geometry_revision_writes_one_native_receipt(tmp_path, monkeypat
     monkeypatch.setattr(handoffs, "download_mesh", lambda asset: mesh)
     client = TestClient(app)
     route = "/api/family/from-variant"
-    first = client.post(route, json=arguments).json()
+    catalogue = client.get("/api/agent/tools").json()
+    assert "maxwell_from_variant" in [tool["name"] for tool in catalogue["tools"]]
+    wire = client.post("/api/agent/call", json={"tool": "maxwell_from_variant", "arguments": arguments}).json()
+    first = wire
     assert first["status"] == "done", first
     assert client.post(route, json=arguments).json() == first
     assert client.get("/api/family/deliveries/sample-1").json() == first

@@ -136,7 +136,8 @@ def verify(case: str, refine: float = 1.0, save: bool = True):
 
 def records(limit: int = 100):
     out = []
-    for f in sorted((data_dir() / "records").glob("*.json"), reverse=True)[:limit]:
+    files = (data_dir() / "records").glob("*.json")
+    for f in sorted(files, key=lambda path: path.stat().st_mtime_ns, reverse=True)[:limit]:
         try:
             rec = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):

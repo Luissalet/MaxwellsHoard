@@ -35,3 +35,31 @@ async def test_readonly_helpers_are_declared_and_create_no_data(tmp_path):
             assert await call('maxwell_materials', {})
             assert (await call('maxwell_check', {'problem': example['problem']}))['status'] == 'valid'
     assert not data.exists(), 'Readonly helpers unexpectedly created app data'
+
+
+@pytest.mark.anyio
+async def test_saved_comparison_through_stdio(tmp_path, monkeypatch):
+    from maxwell import service
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    records = [
+        service._save("solve", {"problem": {"name": "Sample plate", "domain": {"source_ref": {
+            "uri": "hoard://vulcan/model/plate", "revision": revision,
+        }}}}, {"physics": "thermal", "summary": {"max_temperature": temperature}})
+        for revision, temperature in (("r1", 31), ("r2", 28))
+    ]
+    args = StdioServerParameters(command=sys.executable, args=["-m", "maxwell.mcp_server"], env=os.environ.copy())
+    async with stdio_client(args) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            response = await session.call_tool("maxwell_compare_saved", {
+                "base_id": records[0], "candidate_id": records[1],
+            })
+            assert not response.is_error
+            result = json.loads(next(block.text for block in response.content if block.type == "text"))
+            assert result["base"]["geometry"]["revision"] == "r1"
+            assert result["candidate"]["geometry"]["revision"] == "r2"
+            assert (result["metrics"][0]["delta"], result["metrics"][0]["unit"]) == (-3, "°C")
+            receipt = await session.call_tool("family_delivery_get", {"request_id": "unseen"})
+            assert not receipt.is_error
+            assert json.loads(receipt.content[0].text)["status"] == "missing"

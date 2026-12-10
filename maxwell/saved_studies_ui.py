@@ -27,6 +27,7 @@ def page(lang: str, title: str, content: str, status: int = 200) -> HTMLResponse
 <link rel="stylesheet" href="/static/hoard-theme.css">
 <link rel="stylesheet" href="/static/saved-studies.css">
 <script src="/static/saved-studies.js" defer></script>
+<script src="/static/study-related.js" defer></script>
 <body class="maxwell-saved">
 <header><a href="/">Maxwell's Hoard</a><a href="/studies">{"Estudios guardados" if lang == "es" else "Saved studies"}</a></header>
 <main><h1>{escape(title)}</h1>{content}</main>
@@ -74,13 +75,19 @@ def comparison_data(base: str, candidate: str) -> dict:
         raise HTTPException(500, "Could not read the study.") from None
 
 
+def family_link(ref: dict, lang: str) -> str:
+    locator = ref.get("locator")
+    address = ref["uri"] + ("#" + quote(locator, safe="") if locator else "")
+    return f'<hoard-links lang="{lang}">{escape(address)}</hoard-links>'
+
+
 def geometry_link(ref: dict | None, lang: str) -> str:
     if not ref:
         return ""
     label = "Modelo de origen" if lang == "es" else "Source model"
     revision = "Revisión" if lang == "es" else "Revision"
     version = f' · {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
-    return f'<p>{label} <hoard-links lang="{lang}">{escape(ref["uri"])}</hoard-links>{version}</p>'
+    return f'<p>{label} {family_link(ref, lang)}{version}</p>'
 
 
 def send_form(record: dict, encoded: str, lang: str) -> str:
@@ -103,7 +110,7 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
     choices = (("personal", "Personal"), ("work", "Trabajo" if spanish else "Work"), ("freelance", "Freelance"))
     options = "".join(f'<option value="{value}" {"selected" if value == sphere else ""}>{label}</option>'
                       for value, label in choices)
-    targets = "".join(f'<li><hoard-links lang="{lang}">{escape(receipt["result"]["uri"])}</hoard-links>'
+    targets = "".join(f'<li>{family_link(receipt["result"], lang)}'
                       f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
                       for receipt in handoffs.sent_receipts(record["id"]))
     geometry = geometry_ref(record) or {}
@@ -233,6 +240,6 @@ def install_saved_studies(app: FastAPI) -> None:
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions"><a href="/?{urlencode({"record": record_id})}">{editor}</a>
 <a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}{deliveries}
-<hoard-related uri="{address}" item-title="{escape(title)}" limit="6"
+<hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

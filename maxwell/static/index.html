@@ -155,6 +155,7 @@
           <div class="detail-actions" id="record-actions" hidden>
             <button type="button" class="hoard-btn" data-copy="record">Copy address</button>
             <a id="record-json" target="_blank" rel="noopener">View JSON</a>
+            <a id="record-studies">Compare or send</a>
             <button type="button" id="related-jump" class="hoard-btn" hidden></button>
           </div>
           <div id="record-body"></div>
@@ -191,7 +192,7 @@ const translations = new Map(Object.entries({
   'Deformed shape (exaggerated)': 'Forma deformada (exagerada)', 'Field': 'Campo', 'Summary': 'Resumen',
   'Requirements': 'Requisitos', 'Probes': 'Sondas', 'Assumptions': 'Hipótesis',
   'Run a refinement study, a comparison or a design search.': 'Ejecuta un estudio de refinamiento, una comparación o una búsqueda de diseños.',
-  'Loading…': 'Cargando…', 'Back to records': 'Volver a los registros', 'View JSON': 'Ver JSON',
+  'Loading…': 'Cargando…', 'Back to records': 'Volver a los registros', 'View JSON': 'Ver JSON', 'Compare or send': 'Comparar o enviar',
   'This item is no longer available.': 'Este elemento ya no está.', 'Back to examples': 'Volver a los ejemplos',
   'Back to references': 'Volver a las referencias', 'Open reference': 'Abrir referencia',
   'Could not load this item.': 'No se ha podido cargar este elemento.', 'Retry': 'Reintentar',
@@ -608,6 +609,7 @@ function renderRecord(record) {
   const title = recordTitle(record);
   $('#record-title').innerHTML = readOnlyText(title);
   $('#record-json').href = '/api/records/' + encodeURIComponent(record.id);
+  $('#record-studies').href = '/studies/' + encodeURIComponent(record.id);
   $('#record-actions').hidden = false;
   $('#record-open').toggleAttribute('data-private', record.private);
   copyAddresses.record = record.uri;
@@ -673,48 +675,6 @@ document.addEventListener('click', async (event) => {
     $('#arrival-status').textContent = t('Could not copy the address');
   }
 });
-const related = $('#family-related');
-let slowTimer;
-related.addEventListener('hoard-related-state', (event) => {
-  clearTimeout(slowTimer);
-  const { state } = event.detail;
-  const count = related.data?.items?.length || 0;
-  const jump = $('#related-jump');
-  jump.textContent = spanish ? `Relacionado (${count})` : `Related (${count})`;
-  jump.hidden = !count;
-  const root = related.shadowRoot;
-  if (!root) return;
-  if (state === 'loading') {
-    slowTimer = setTimeout(() => {
-      const status = root.querySelector('.status');
-      if (related.state === 'loading' && status) status.textContent = t('Still looking…');
-    }, 1500);
-  } else if (state === 'unavailable') {
-    const note = root.querySelector('.note');
-    if (note) note.textContent = t(related.data?.reason === 'memory_unavailable'
-      ? 'The central memory is not running.' : 'The central memory could not answer.');
-  }
-});
-$('#related-jump').addEventListener('click', () => {
-  related.scrollIntoView({ block: 'center' });
-  related.shadowRoot?.querySelector('.head')?.focus({ preventScroll: true });
-});
-function openRelated(event) {
-  if (event.button > 1 || (event.type === 'auxclick' && event.button !== 1)) return;
-  const link = event.composedPath().find((node) => node.dataset?.uri);
-  if (!link || !window.hoardLinks) return;
-  const item = related.data?.items.find((row) => row.uri === link.dataset.uri);
-  if (!item) return;
-  event.preventDefault();
-  event.stopPropagation();
-  link.setAttribute('data-hoard-uri', item.uri);
-  if (item.locator) link.setAttribute('data-hoard-locator', item.locator);
-  // Use the same resolver, startup dialog, local URL check and Hub open as links in read-only text.
-  const opener = window.hoardLinks.enhance($('#record-actions'), { lang: language });
-  opener.open(link, { tab: event.button === 1 || event.ctrlKey || event.metaKey });
-}
-related.addEventListener('click', openRelated, true);
-related.addEventListener('auxclick', openRelated, true);
 
 window.hoardCopilot = {
   context: async () => ({
@@ -742,5 +702,6 @@ if (linkedRecord !== null) {
 loadRefs(linkedRecord === null && linkedExample === null ? linkedReference : null);
 </script>
 <script src="/static/saved-studies-nav.js" defer></script>
+<script src="/static/study-related.js" defer></script>
 </body>
 </html>
