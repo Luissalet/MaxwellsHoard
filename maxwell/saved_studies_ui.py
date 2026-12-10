@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from . import service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, record_address
+from .saved_studies import METRICS, compare_saved, geometry_ref, record_address
 
 
 def language(request: Request) -> str:
@@ -72,6 +72,15 @@ def comparison_data(base: str, candidate: str) -> dict:
         raise HTTPException(422, str(error)) from None
     except OSError:
         raise HTTPException(500, "Could not read the study.") from None
+
+
+def geometry_link(ref: dict | None, lang: str) -> str:
+    if not ref:
+        return ""
+    label = "Modelo de origen" if lang == "es" else "Source model"
+    revision = "Revisi?n" if lang == "es" else "Revision"
+    version = f' ? {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
+    return f'<p>{label} <hoard-links lang="{lang}">{escape(ref["uri"])}</hoard-links>{version}</p>'
 
 
 def number(value: float) -> str:
@@ -136,11 +145,13 @@ def install_saved_studies(app: FastAPI) -> None:
             unit = escape(metric["unit"])
             values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
             rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
-        both = links([result["base"], result["candidate"]])
+        both = "".join(f'<li><a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
+                       f'{geometry_link(run["geometry"], lang)}</li>' for run in (result["base"], result["candidate"]))
         table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
         download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
         download = "Descargar CSV" if lang == "es" else "Download CSV"
         return page(lang, title, f'{form}<ul class="saved-list">{both}</ul>'
+                    f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>'
                     f'<p><a href="{escape(download_url)}">{download}</a></p>'
                     f'<div class="saved-table" tabindex="0">{table}</div>')
 
@@ -173,11 +184,7 @@ def install_saved_studies(app: FastAPI) -> None:
         privacy = "data-private" if record.get("private") or problem.get("private") else ""
         private_label = ("Elemento privado: no se consulta la memoria." if lang == "es" else
                          "Private item: the memory is not asked.")
-        sources = ""
-        source_uri = (problem.get("domain") or {}).get("source_uri")
-        if isinstance(source_uri, str):
-            source_label = "Modelo de origen" if lang == "es" else "Source model"
-            sources = f'<p>{source_label} <hoard-links lang="{lang}">{escape(source_uri)}</hoard-links></p>'
+        sources = geometry_link(geometry_ref(record), lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>

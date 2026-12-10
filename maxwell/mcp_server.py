@@ -93,6 +93,17 @@ def maxwell_records(record_id: str | None = None, limit: int = 50) -> dict | lis
     return service.records(limit)
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def maxwell_compare_saved(base_id: str, candidate_id: str) -> dict:
+    """Compare two saved solves without running the solver. Includes geometry references and metric units."""
+    from .saved_studies import compare_saved
+
+    try:
+        return service._guard(lambda: compare_saved(base_id, candidate_id))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
 try:  # the skills this app carries, for the agent that connects
     from maxwell.hoard_link import skills as _family_skills
     _family_skills.attach(mcp, 'maxwell', root=__file__)

@@ -245,7 +245,9 @@ def from_vulcan(model_id: str, resolution_mm: float | None = None, thin_axis: st
         raise ProblemError(f"model {model_id} is {fmt}; only STL can be imported")
     out = profile_from_stl(data, resolution_mm, thin_axis, name=str(info.get("name") or model_id))
     source_uri = f"hoard://vulcan/model/{model_id}"
+    source = {"uri": source_uri, "revision": str(info.get("revision") or hashlib.sha256(data).hexdigest())}
     out["profile"]["domain"]["source_uri"] = source_uri
+    out["profile"]["domain"]["source_ref"] = source
     out["report"]["source"] = {"app": "vulcan", "model_id": model_id, "url": base, "name": info.get("name"),
-                               "uri": source_uri}
+                               **source}
     return out

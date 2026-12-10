@@ -1,6 +1,7 @@
 """Compare scalar outputs of saved solves without running the solver."""
 
 from . import service
+from .model import ProblemError
 
 METRICS = {
     "thermal": (
@@ -17,14 +18,18 @@ METRICS = {
 
 
 def record_address(record_id: str) -> str:
-    from urllib.parse import quote
+    return service.item_uri("record", record_id)
 
-    return f"hoard://maxwell/record/{quote(record_id, safe='')}"
+
+def geometry_ref(record: dict) -> dict | None:
+    problem = (record.get("input") or {}).get("problem") or {}
+    domain = problem.get("domain") or {}
+    return domain.get("source_ref") or ({"uri": domain["source_uri"]} if domain.get("source_uri") else None)
 
 
 def descriptor(record: dict) -> dict:
     return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
-            "uri": record_address(record["id"])}
+            "uri": record_address(record["id"]), "geometry": geometry_ref(record)}
 
 
 def compare_saved(base_id: str, candidate_id: str) -> dict:
@@ -33,7 +38,7 @@ def compare_saved(base_id: str, candidate_id: str) -> dict:
     physics = outputs[0].get("physics")
     if (base["kind"] != "solve" or candidate["kind"] != "solve"
             or physics not in METRICS or physics != outputs[1].get("physics")):
-        raise ValueError("Select two saved solves with the same physics.")
+        raise ProblemError("Select two saved solves with the same physics.")
 
     before, after = (output.get("summary", {}) for output in outputs)
     metrics = list(METRICS[physics])

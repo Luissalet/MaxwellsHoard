@@ -7,10 +7,10 @@ from maxwell.saved_studies_ui import install_saved_studies
 
 def test_compare_saved_solves_without_recomputing(tmp_path, monkeypatch):
     monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
-    first = service._save("solve", {"problem": {"name": "Baseline"}}, {
+    first = service._save("solve", {"problem": {"name": "Baseline", "domain": {"source_ref": {"uri": "hoard://vulcan/model/plate", "revision": "r1"}}}}, {
         "physics": "thermal", "summary": {"max_temperature": 30, "region_avg_temperature": {"core": 25}},
     })
-    second = service._save("solve", {"problem": {"name": "Candidate"}}, {
+    second = service._save("solve", {"problem": {"name": "Candidate", "domain": {"source_ref": {"uri": "hoard://vulcan/model/plate", "revision": "r2"}}}}, {
         "physics": "thermal", "summary": {"max_temperature": 24, "region_avg_temperature": {"core": 23}},
     })
     elastic = service._save("solve", {"problem": {"name": "Different physics"}}, {
@@ -23,6 +23,7 @@ def test_compare_saved_solves_without_recomputing(tmp_path, monkeypatch):
     params = {"base": first, "candidate": second}
     response = client.get("/api/studies/compare", params=params)
     assert response.status_code == 200
+    assert [response.json()[key]["geometry"]["revision"] for key in params] == ["r1", "r2"]
     assert {row["quantity"]: (row["delta"], row["unit"]) for row in response.json()["metrics"]} == {
         "max_temperature": (-6, "°C"), "region_avg_temperature:core": (-2, "°C"),
     }
