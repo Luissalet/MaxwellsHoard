@@ -29,3 +29,6 @@
 .study-project { flex-basis: 100%; }
 .study-project summary { width: fit-content; cursor: pointer; }
 .study-project label { margin-block: .6rem; }
+.compare-controls summary { width: fit-content; cursor: pointer; min-height: 2.75rem; align-content: center; }
+.compare-controls #compare-form { margin-block: .5rem 1rem; }
+.saved-table td { font-variant-numeric: tabular-nums; }

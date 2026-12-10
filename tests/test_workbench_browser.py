@@ -196,6 +196,10 @@ def test_saved_comparison_workflow_at_mobile_width(chromium, workbench):
         page.locator('select[name="candidate"]').select_option("bracket-long")
         page.get_by_role("button", name="Comparar", exact=True).click()
         assert "Temperatura máxima" in page.locator("tbody").inner_text()
+        assert page.locator("tbody").bounding_box()["y"] < 420
+        assert not page.locator(".compare-controls").get_attribute("open")
+        page.get_by_text("Cambiar cálculos", exact=True).click()
+        assert page.locator("select[name=base]").input_value() == "bracket"
         assert_no_horizontal_overflow(page)
         with page.expect_download() as downloaded:
             page.get_by_role("link", name="Descargar CSV").click()
@@ -204,3 +208,5 @@ def test_saved_comparison_workflow_at_mobile_width(chromium, workbench):
         page.get_by_role("button", name="Publicar en la memoria central").wait_for()
         page.get_by_role("button", name="Crear conjunto de datos").wait_for()
         assert_no_horizontal_overflow(page)
+        page.get_by_role("link", name="Comparar este cálculo").click()
+        assert page.locator("select[name=base]").input_value() == "bracket"

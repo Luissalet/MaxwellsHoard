@@ -54,11 +54,12 @@ def comparison_form(rows: list[dict], lang: str, base: str = "", candidate: str 
     if len(solves) < 2:
         return '<p>' + ("Guarda dos cálculos para compararlos." if lang == "es" else
                         "Save two solves to compare them.") + '</p>'
-    if not base:
-        base = solves[1]["id"]
-    if not candidate:
-        candidate = solves[0]["id"]
-    return f"""<form action="/studies/compare" method="get" class="saved-form">
+    ids = [row["id"] for row in solves]
+    if base not in ids:
+        base = ids[1]
+    if candidate not in ids:
+        candidate = next(record_id for record_id in ids if record_id != base)
+    return f"""<form id="compare-form" action="/studies/compare" method="get" class="saved-form">
 <label>{"Cálculo base" if lang == "es" else "Base solve"}<select name="base">{options(solves, base)}</select></label>
 <label>{"Cálculo candidato" if lang == "es" else "Candidate solve"}<select name="candidate">{options(solves, candidate)}</select></label>
 <button type="submit">{"Comparar" if lang == "es" else "Compare"}</button></form>"""
@@ -149,7 +150,7 @@ def number(value: float) -> str:
 
 def install_saved_studies(app: FastAPI) -> None:
     @app.get("/studies", include_in_schema=False)
-    def saved_index(request: Request, q: str = ""):
+    def saved_index(request: Request, q: str = "", base: str = ""):
         lang = language(request)
         rows = service.records()
         title = "Estudios guardados" if lang == "es" else "Saved studies"
@@ -160,8 +161,9 @@ def install_saved_studies(app: FastAPI) -> None:
         submit = "Buscar" if lang == "es" else "Search"
         if query and not matches:
             empty = "No hay estudios con ese nombre." if lang == "es" else "No studies match that name."
-        search = f'<form class="saved-actions"><label>{label} <input name="q" value="{escape(q)}"></label><button>{submit}</button></form>'
-        content = (comparison_form(rows, lang) + search
+        base_field = f'<input type="hidden" name="base" value="{escape(base)}">' if base else ""
+        search = f'<form class="saved-actions">{base_field}<label>{label} <input name="q" value="{escape(q)}"></label><button>{submit}</button></form>'
+        content = (comparison_form(rows, lang, base=base) + search
                    + (f'<ul class="saved-list">{links(matches)}</ul>' if matches else f"<p>{empty}</p>"))
         return page(lang, title, content)
 
@@ -211,10 +213,12 @@ def install_saved_studies(app: FastAPI) -> None:
         table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
         download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
         download = "Descargar CSV" if lang == "es" else "Download CSV"
-        return page(lang, title, f'{form}<ul class="saved-list">{both}</ul>'
-                    f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>'
+        change = "Cambiar cálculos" if lang == "es" else "Change solves"
+        return page(lang, title, f'<div class="saved-table" tabindex="0">{table}</div>'
                     f'<p><a href="{escape(download_url)}">{download}</a></p><p id="saved-status" role="status"></p>'
-                    f'<div class="saved-table" tabindex="0">{table}</div>')
+                    f'<ul class="saved-list">{both}</ul>'
+                    f'<details class="compare-controls"><summary>{change}</summary>{form}</details>'
+                    f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>')
 
     @app.get("/studies/{record_id}", include_in_schema=False)
     def saved_detail(request: Request, record_id: str, arrival: str = ""):
@@ -252,12 +256,15 @@ def install_saved_studies(app: FastAPI) -> None:
         replay_label = "Ver mapa recalculado" if lang == "es" else "View recomputed field"
         replay = (f'<a class="hoard-btn" href="/?{urlencode({"record": record_id, "view": "field"})}">{replay_label}</a>'
                   if record.get("kind") == "solve" and (record.get("input") or {}).get("problem") else "")
+        compare_label = "Comparar este cálculo" if lang == "es" else "Compare this solve"
+        compare = (f'<a href="/studies?base={encoded}#compare-form">{compare_label}</a>'
+                   if record.get("kind") == "solve" else "")
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
-<p class="saved-actions">{replay}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
+<p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
 <a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
