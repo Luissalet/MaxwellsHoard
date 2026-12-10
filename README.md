@@ -40,7 +40,7 @@ For app-only installation, use `pip install -e .` in the virtual environment. Th
 
 Set `MAXWELL_DATA` to change the data directory used by the web app and the study tools. Set `VULCAN_URL` to point model imports at another base URL (default `http://127.0.0.1:5186`).
 
-The web workbench uses the browser language for its Spanish and English controls. Open **Compare saved studies** to filter by name, select two solves with the same physics, and compare their values, units and signed differences without running the solver. The comparison puts the differences first, links each geometry revision, and downloads as CSV. A saved solve can recompute its field using the original input and refinement without creating another record. From a thermal solve, **Try another heat load** adds power across the plate or to a rectangular region and compares the new case with its base. The picker suggests the base solve and shows candidates with the same physics. From an elastic solve, **Try another force** adds a force in newtons to an edge or segment and compares the new case with its base. A comparison or design search can solve a saved variant using its recorded changes and refinement, with a link back to its source study. A heat load sweep tries several additional power levels across the plate and records the peak temperature and requirements verdict for each. The comparison shows input changes and can be saved with a family address that opens the results and links to both solves.
+The web workbench uses the browser language for its Spanish and English controls. Open **Compare saved studies** to filter by name, select two solves with the same physics, and compare their values, units and signed differences without running the solver. The comparison puts the differences first, links each geometry revision, and downloads as CSV. A saved solve can recompute its field using the original input and refinement without creating another record. From a thermal solve, **Try another heat load** adds power across the plate or to a rectangular region and compares the new case with its base. The picker suggests the base solve and shows candidates with the same physics. From an elastic solve, **Try another force** adds a force in newtons to an edge or segment and compares the new case with its base. A comparison or design search can solve a saved variant using its recorded changes and refinement, with a link back to its source study. A heat load sweep tries several additional power levels across the plate and records the peak temperature and requirements verdict for each. The comparison shows input changes and can be saved with a family address that opens the results and links to both solves. From a saved solve, use the original refinement as the starting point for a convergence study, choose levels and quantities, and inspect results per mesh. Download the measurements as CSV or send them as a dataset.
 
 ## HTTP API
 
@@ -59,6 +59,9 @@ The web workbench uses the browser language for its Spanish and English controls
 | POST | `/api/references/{case}` | Run a reference with optional `refine` query parameter |
 | GET | `/api/records`, `/api/records/{id}` | saved studies |
 | GET | `/api/studies/compare`, `/api/studies/compare.csv` | saved comparison or CSV |
+| POST | `/api/records/{id}/mesh-study` | refine a saved solve with selected levels and quantities |
+| GET | `/api/records/{id}/refinement.csv` | download mesh measurements as CSV |
+| GET | `/api/studies/projects` | find Atlas projects by name |
 | POST | `/api/records/{id}/power-sweep` | sweep additional whole-plate heat loads |
 | POST | `/api/studies/compare/save` | save a comparison with a family address |
 | POST | `/api/records/{id}/variant-solve` | solve and save a variant from its study |
@@ -87,7 +90,7 @@ For STL uploads with `units` other than `mm`, the importer interprets the `resol
 
 The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` and `/api/copilot/launcher.js`. Use `MAXWELL_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL` to select the preferred Faustus address. Use `HOARD_FAUSTUS_TOKEN` when the Faustus connection requires a token, and `HOARD_HUB_URL` to set the Hub address for fallback discovery.
 
-A record, example or analytical reference can be opened by its family address. A record detail can copy its address, show related family items, publish its result summary to central memory and retain confirmed destination links after sending measurements, turning a comparison into a dataset or attaching a studied enclosure to an electronic design. Comparison datasets carry both study addresses, their geometry revisions, the measured values and their differences. A study can download its Markdown report with the measurements, geometry and exact input and output, or save the same report as an Atlas project file.
+A record, example or analytical reference can be opened by its family address. A record detail can copy its address, show related family items, publish its result summary to central memory and retain confirmed destination links after sending measurements, turning a comparison into a dataset or attaching a studied enclosure to an electronic design. Comparison datasets carry both study addresses, their geometry revisions, the measured values and their differences. A study can download its Markdown report with the measurements, geometry and exact input and output, or save the same report as an Atlas project file. When sending a study, the project picker searches Atlas by name and fills its address, revision and scope. Manual entry remains available.
 
 Import accepts a model ID or family address. The profile keeps the geometry reference and its revision. If a variant came from a project file revision, the study can retrieve the exact STL bytes. The project and scope carry over when editing the problem and saving another solve, so its measurements can be sent from the new record. An incoming project STL revision creates a saved thermal baseline with the supplied ambient temperature fixed on the outer edges and no applied heat sources.
 
@@ -96,10 +99,10 @@ MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently 
 | Group | Tools |
 | --- | --- |
 | Pure reads (read-only hint, usable in Faustus Plan mode) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
-| Solving and studies | `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
+| Solving and studies | `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_refine_saved`, `maxwell_compare`, `maxwell_design_search` |
 | References and geometry | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Records | `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_study_report` |
-| Family handoffs | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` |
+| Records | `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_study_report`, `maxwell_refinement_csv` |
+| Family handoffs | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison`, `maxwell_project_choices` |
 
 `maxwell_solve` returns a compact result and record ID for a completed solve. `maxwell_import_geometry` accepts a model ID or a local `stl_path`. `maxwell_records` lists studies or reads a record by ID.
 

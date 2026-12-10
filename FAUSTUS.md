@@ -23,6 +23,8 @@ Los registros, ejemplos y referencias tienen direcciones de familia declaradas e
 
 `maxwell_solve_variant` resuelve una variante de una comparación o un finalista de diseño inverso con los cambios y la malla registrados. `maxwell_power_sweep` prueba varias potencias adicionales sobre la placa y guarda un estudio de variantes. `maxwell_elastic_case` añade una fuerza a un borde y enlaza el cálculo base. `maxwell_study_report` devuelve el informe Markdown. La acción `report` de `maxwell_send_study` lo guarda como archivo del proyecto. Si el cálculo conserva el proyecto y el ámbito de la variante recibida, se pueden omitir esos campos al enviar.
 
+`maxwell_refine_saved` guarda una comprobación de malla desde la entrada original de un cálculo. `maxwell_refinement_csv` devuelve valores por nivel, tamaño de malla y unidades. `maxwell_project_choices` devuelve las referencias de los proyectos que coinciden con la búsqueda y su ámbito. `maxwell_send_study` puede enviar las mediciones de un refinamiento como conjunto de datos del proyecto.
+
 ## No puede (todavía)
 - 3D, fluidos, radiación explícita, contacto, pandeo, plasticidad, fatiga, transitorios, propiedades dependientes de temperatura.
 - Geometría curva exacta (los perfiles importados se escalonan; picos de tensión junto a huecos curvos sobreestimados).
@@ -31,7 +33,7 @@ Los registros, ejemplos y referencias tienen direcciones de familia declaradas e
 ## Herramientas MCP
 Las lecturas de ejemplos, materiales, validación, comparación guardada y recálculo de un mapa están declaradas como lecturas MCP. El contrato HTTP de agente expone la recepción de variantes y la consulta de sus recibos al Hub.
 
-`maxwell_examples`, `maxwell_materials`, `maxwell_check`, `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search`, `maxwell_verify_reference`, `maxwell_import_geometry`, `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_study_report`, `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study` y `maxwell_send_comparison`.
+`maxwell_examples`, `maxwell_materials`, `maxwell_check`, `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_refine_saved`, `maxwell_compare`, `maxwell_design_search`, `maxwell_verify_reference`, `maxwell_import_geometry`, `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_refinement_csv`, `maxwell_study_report`, `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` y `maxwell_project_choices`.
 
 ## Skills for the agents that connect
 
