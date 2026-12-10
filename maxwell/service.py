@@ -134,6 +134,13 @@ def verify(case: str, refine: float = 1.0, save: bool = True):
     return _guard(go)
 
 
+def record_summary(record: dict) -> dict:
+    problem = (record.get("input") or {}).get("problem") or {}
+    return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
+            "physics": (record.get("output") or {}).get("physics") or problem.get("physics"),
+            "base_id": (problem.get("derived_from") or {}).get("id")}
+
+
 def records(limit: int = 100):
     out = []
     files = (data_dir() / "records").glob("*.json")
@@ -144,7 +151,7 @@ def records(limit: int = 100):
             continue
         if not isinstance(rec, dict):
             continue
-        row = {k: rec.get(k) for k in ("id", "kind", "name", "created")}
+        row = record_summary(rec)
         out.append({**row, "uri": item_uri("record", f.stem)})
     return out
 

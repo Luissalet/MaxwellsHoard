@@ -43,26 +43,58 @@ def links(rows: list[dict]) -> str:
                    f'<small>{escape(str(row["created"] or ""))}</small></li>' for row in rows)
 
 
-def options(rows: list[dict], selected: str = "") -> str:
-    return "".join(f'<option value="{escape(row["id"])}" {"selected" if row["id"] == selected else ""}>'
-                   f'{escape(str(row["name"] or row["kind"]))} · {escape(str(row["created"] or ""))}</option>'
-                   for row in rows)
+def options(rows: list[dict], selected: str, compatible: set[str] | None = None) -> str:
+    fields = []
+    for row in rows:
+        record_id = row["id"]
+        checked = " selected" if record_id == selected else ""
+        hidden = " hidden disabled" if compatible is not None and record_id not in compatible else ""
+        physics = escape(row.get("physics") or "")
+        label = f'{row["name"] or row["kind"]} · {row["created"] or ""}'
+        fields.append(f'<option value="{escape(record_id)}" data-physics="{physics}"{checked}{hidden}>{escape(label)}</option>')
+    return "".join(fields)
+
+
+def compatible_solves(rows: list[dict], base: dict) -> list[dict]:
+    return [row for row in rows if row["id"] != base["id"] and row.get("physics") == base.get("physics")]
+
+
+def include_saved_solve(rows: dict[str, dict], record_id: str | None) -> None:
+    if not record_id or record_id in rows:
+        return
+    try:
+        record = service.record(record_id)
+    except (KeyError, OSError, ValueError):
+        return
+    if record.get("kind") == "solve":
+        rows[record_id] = service.record_summary(record)
 
 
 def comparison_form(rows: list[dict], lang: str, base: str = "", candidate: str = "") -> str:
-    solves = [row for row in rows if row["kind"] == "solve"]
-    if len(solves) < 2:
+    solves = {row["id"]: row for row in rows if row["kind"] == "solve"}
+    include_saved_solve(solves, base)
+    include_saved_solve(solves, candidate)
+    if not solves:
         return '<p>' + ("Guarda dos cálculos para compararlos." if lang == "es" else
                         "Save two solves to compare them.") + '</p>'
-    ids = [row["id"] for row in solves]
-    if base not in ids:
-        base = ids[1]
-    if candidate not in ids:
-        candidate = next(record_id for record_id in ids if record_id != base)
+    preferred = solves.get(candidate) or next(iter(solves.values()))
+    parent = preferred.get("base_id")
+    include_saved_solve(solves, parent)
+    all_solves = list(solves.values())
+    if base not in solves:
+        base = parent if parent in solves else next(
+            (row["id"] for row in all_solves if row["id"] != preferred["id"]
+             and row.get("physics") == preferred.get("physics")), preferred["id"])
+    compatible = {row["id"] for row in compatible_solves(all_solves, solves[base])}
+    if candidate not in compatible:
+        candidate = preferred["id"] if preferred["id"] in compatible else next(
+            (row["id"] for row in all_solves if row["id"] in compatible), "")
+    empty = "No hay otro cálculo de esta física" if lang == "es" else "No other solve with this physics"
+    placeholder = f'<option value="" {"hidden disabled" if candidate else "selected"}>{empty}</option>'
     return f"""<form id="compare-form" action="/studies/compare" method="get" class="saved-form">
-<label>{"Cálculo base" if lang == "es" else "Base solve"}<select name="base">{options(solves, base)}</select></label>
-<label>{"Cálculo candidato" if lang == "es" else "Candidate solve"}<select name="candidate">{options(solves, candidate)}</select></label>
-<button type="submit">{"Comparar" if lang == "es" else "Compare"}</button></form>"""
+<label>{"Cálculo base" if lang == "es" else "Base solve"}<select name="base">{options(all_solves, base)}</select></label>
+<label>{"Cálculo candidato" if lang == "es" else "Candidate solve"}<select name="candidate">{placeholder}{options(all_solves, candidate, compatible)}</select></label>
+<button type="submit" {"disabled" if not candidate else ""}>{"Comparar" if lang == "es" else "Compare"}</button></form>"""
 
 
 def comparison_data(base: str, candidate: str) -> dict:

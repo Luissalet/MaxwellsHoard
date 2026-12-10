@@ -171,3 +171,20 @@ thermal?.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+const comparison = document.querySelector('#compare-form');
+comparison?.elements.base.addEventListener('change', () => {
+  const base = comparison.elements.base.selectedOptions[0];
+  const candidate = comparison.elements.candidate;
+  const previous = candidate.value;
+  const empty = candidate.options[0];
+  const available = [];
+  for (const option of [...candidate.options].slice(1)) {
+    const compatible = option.value !== base.value && option.dataset.physics === base.dataset.physics;
+    option.hidden = option.disabled = !compatible;
+    if (compatible) available.push(option.value);
+  }
+  empty.hidden = empty.disabled = available.length > 0;
+  candidate.value = available.includes(previous) ? previous : available[0] || '';
+  comparison.querySelector('button').disabled = !candidate.value;
+});

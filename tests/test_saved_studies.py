@@ -141,3 +141,23 @@ def test_thermal_case_adds_a_load_and_saves_a_link_to_its_baseline(tmp_path, mon
     assert saved["project_context"] == problem["project_context"]
     assert saved["regions"][-1] == {"id": "added-heat", "power": 2, "x0": .06, "y0": .04, "x1": .08, "y1": .06}
     assert service.record(base["record_id"])["input"]["problem"] == problem
+
+
+def test_comparison_picker_keeps_the_parent_outside_recent_results(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    base = service._save("solve", {"problem": {"name": "Older plate"}}, {"physics": "thermal"})
+    candidate = service._save("solve", {"problem": {"name": "Loaded plate", "derived_from": {"id": base}}},
+                              {"physics": "thermal"})
+    other = service._save("solve", {"problem": {"name": "Bracket"}}, {"physics": "elastic"})
+    recent = [row for row in service.records() if row["id"] != base]
+    recent.sort(key=lambda row: row["id"] != candidate)
+    monkeypatch.setattr(service, "records", lambda: recent)
+    client = TestClient(app)
+    for params in ({}, {"base": base}):
+        body = client.get("/studies", params=params).text
+        base_form, candidate_form = body.split('<select name="candidate">', 1)
+        assert f'value="{base}" data-physics="thermal" selected' in base_form
+        assert f'value="{candidate}" data-physics="thermal" selected' in candidate_form
+        assert f'value="{other}" data-physics="elastic" hidden disabled' in candidate_form
