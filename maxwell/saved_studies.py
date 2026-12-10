@@ -119,18 +119,39 @@ def solve_thermal_case(record_id: str, case: ThermalCase) -> dict:
     problem = editable_problem(record)
     if record.get("kind") != "solve" or not problem or problem.get("physics") != "thermal":
         raise ProblemError("Choose a saved thermal solve as the base.")
-    if case.area_mm:
-        area = {key: value / 1000 for key, value in case.area_mm.model_dump().items()}
+    source = thermal_source(problem, case.area_mm, case.power_w)
+    variant = {**problem, "regions": [*(problem.get("regions") or []), source]}
+    return solve_load_case(record, variant, case.name.strip() or f'{record["name"]} · {case.power_w:+g} W')
+
+
+def thermal_source(problem: dict, area_mm: ThermalWindow | None, power_w: float) -> dict:
+    if area_mm is not None:
+        area = {key: value / 1000 for key, value in area_mm.model_dump().items()}
     else:
         area = {"x0": 0.0, "y0": 0.0, "x1": problem["domain"]["width"], "y1": problem["domain"]["height"]}
-    regions = problem.get("regions") or []
-    ids = {region.get("id") for region in regions}
+    ids = {region.get("id") for region in problem.get("regions") or []}
     source_id = "added-heat"
     while source_id in ids:
         source_id += "-next"
-    source = {"id": source_id, **area, "power": case.power_w}
-    variant = {**problem, "regions": [*regions, source]}
-    return solve_load_case(record, variant, case.name.strip() or f'{record["name"]} · {case.power_w:+g} W')
+    return {"id": source_id, **area, "power": power_w}
+
+
+class PowerSweep(BaseModel):
+    powers_w: list[float]
+
+
+def solve_power_sweep(record_id: str, sweep: PowerSweep) -> dict:
+    record = service.record(record_id)
+    problem = editable_problem(record)
+    if record.get("kind") != "solve" or not problem or problem.get("physics") != "thermal":
+        raise ProblemError("Choose a saved thermal solve as the base.")
+    source = thermal_source(problem, None, 0)
+    problem = {**problem, "regions": [*(problem.get("regions") or []), source],
+               "power_sweep": {"base_id": record_id, "base_uri": record_address(record_id), "powers_w": sweep.powers_w}}
+    path = f'regions.{source["id"]}.power'
+    variants = [{"name": f"{power:+g} W", "changes": {path: power}} for power in sweep.powers_w]
+    return service.study_compare(problem, variants, refine=record["input"].get("refine", 1.0))
+
 
 
 class ElasticCase(BaseModel):

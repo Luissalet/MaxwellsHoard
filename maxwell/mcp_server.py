@@ -139,6 +139,16 @@ def maxwell_thermal_case(record_id: str, power_w: float, area_mm: saved_studies.
 
 
 @mcp.tool()
+def maxwell_power_sweep(record_id: str, powers_w: list[float]) -> dict:
+    """Compare additional whole-plate heat loads in watts without saving individual solves."""
+    sweep = saved_studies.PowerSweep(powers_w=powers_w)
+    try:
+        return service._guard(lambda: saved_studies.solve_power_sweep(record_id, sweep))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
 def maxwell_elastic_case(record_id: str, edge: str, fx: float = 0, fy: float = 0,
                          from_mm: float | None = None, to_mm: float | None = None, name: str = "") -> dict:
     """Add a force in newtons to an edge or segment of a saved elastic solve, preserving its supports."""

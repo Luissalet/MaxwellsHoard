@@ -196,3 +196,21 @@ def test_elastic_case_adds_edge_force_and_preserves_supports(tmp_path, monkeypat
     assert saved["derived_from"]["id"] == base["record_id"]
     assert saved["boundary"][:-1] == problem["boundary"]
     assert (saved["boundary"][-1]["from"], saved["boundary"][-1]["to"], saved["boundary"][-1]["fy"]) == (.03, .06, -90)
+
+
+def test_power_sweep_saves_one_study_with_ordered_powers_and_temperatures(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("board_ventilation")["problem"]
+    base = service.solve(problem, refine=.5, field=False)
+    client = TestClient(app, headers={"Accept-Language": "es"})
+    response = client.post(f'/api/records/{base["record_id"]}/power-sweep', json={"powers_w": [0, 1, 2]})
+    assert response.status_code == 200
+    output = response.json()
+    temperatures = [row["summary"]["max_temperature"] for row in output["variants"]]
+    assert temperatures[0] < temperatures[1] < temperatures[2]
+    record = service.record(output["record_id"])
+    assert record["input"]["problem"]["power_sweep"]["base_id"] == base["record_id"]
+    assert len(service.records()) == 2
+    assert "Barrido de potencia térmica" in client.get(f'/studies/{output["record_id"]}').text

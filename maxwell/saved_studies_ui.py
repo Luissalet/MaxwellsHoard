@@ -241,6 +241,47 @@ def thermal_case_form(record: dict, encoded: str, lang: str) -> str:
 </details>"""
 
 
+def power_sweep_form(record: dict, encoded: str, lang: str) -> str:
+    if record.get("kind") != "solve" or (record.get("output") or {}).get("physics") != "thermal":
+        return ""
+    spanish = lang == "es"
+    title = "Barrer potencia térmica" if spanish else "Sweep heat load"
+    label = "Potencias adicionales sobre toda la placa (W), una por línea" if spanish else (
+        "Additional whole-plate power levels (W), one per line")
+    submit = "Calcular barrido" if spanish else "Run sweep"
+    return f"""<details class="load-case" id="power-sweep">
+<summary>{title}</summary>
+<form data-endpoint="/api/records/{encoded}/power-sweep">
+<label>{label}<textarea name="powers_w" rows="3" placeholder="0&#10;1&#10;2" required></textarea></label>
+<button type="submit">{submit}</button>
+</form><p role="status"></p></details>"""
+
+
+def power_sweep_summary(record: dict, lang: str) -> str:
+    problem = (record.get("input") or {}).get("problem") or {}
+    sweep = problem.get("power_sweep")
+    if record.get("kind") != "compare" or not sweep:
+        return ""
+    spanish = lang == "es"
+    title = "Barrido de potencia térmica" if spanish else "Heat load sweep"
+    origin = "Abrir cálculo base" if spanish else "Open base solve"
+    columns = ("Potencia añadida", "Temperatura máxima", "Requisitos") if spanish else (
+        "Additional power", "Maximum temperature", "Requirements")
+    labels = {"pass": "Cumple", "fail": "No cumple", "unchecked": "Sin requisitos", "needs-input": "Faltan datos"}
+    rows = []
+    for power, result in zip(sweep["powers_w"], record["output"]["variants"]):
+        peak = (result.get("summary") or {}).get("max_temperature")
+        temperature = f"{number(peak)} °C" if peak is not None else "—"
+        verdict = result["verdict"]
+        label = labels.get(verdict, verdict) if spanish else {
+            "pass": "Pass", "fail": "Fail", "unchecked": "No requirements", "needs-input": "Missing inputs",
+        }.get(verdict, verdict)
+        rows.append(f'<tr><th scope="row">{number(power)} W</th><td>{temperature}</td><td>{escape(label)}</td></tr>')
+    headings = "".join(f'<th scope="col">{label}</th>' for label in columns)
+    return f"""<section><h2>{title}</h2><p><a href="{study_url(sweep["base_id"])}">{origin}</a></p>
+<div class="saved-table" tabindex="0"><table><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>"""
+
+
 def elastic_case_form(record: dict, encoded: str, lang: str) -> str:
     if record.get("kind") != "solve" or (record.get("output") or {}).get("physics") != "elastic":
         return ""
@@ -404,13 +445,14 @@ def install_saved_studies(app: FastAPI) -> None:
         report = f'<a href="/api/records/{encoded}/report.md">{report_label}</a>'
         load_case = thermal_case_form(record, encoded, lang) or elastic_case_form(record, encoded, lang)
         variants = variant_form(record, encoded, lang)
+        sweep = power_sweep_summary(record, lang) + power_sweep_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{variants}{load_case}{sources}{deliveries}
+<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{sweep}{variants}{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

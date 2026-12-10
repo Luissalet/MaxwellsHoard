@@ -181,6 +181,11 @@ bindSavedOperation(thermal, (fields) => ({
   name: fields.get('name'),
 }), comparisonLocation, spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…');
 
+bindSavedOperation(document.querySelector('#power-sweep form'), (fields) => ({
+  powers_w: fields.get('powers_w').trim().split(/\s+/).filter(Boolean).map((value) => Number(value.replace(',', '.'))),
+}), (result) => '/studies/' + encodeURIComponent(result.record_id),
+spanish ? 'Calculando el barrido…' : 'Running the power sweep…');
+
 bindSavedOperation(document.querySelector('#elastic-case form'), (fields) => ({
   edge: fields.get('edge'), name: fields.get('name'),
   fx: Number(fields.get('fx')), fy: Number(fields.get('fy')),
