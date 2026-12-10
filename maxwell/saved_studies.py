@@ -1,5 +1,6 @@
 """Reopen saved solves and compare their recorded outputs."""
 
+import hashlib
 import json
 
 from pydantic import BaseModel
@@ -43,7 +44,7 @@ def study_context(record: dict) -> dict:
     inputs = record.get("input") or {}
     problem = inputs.get("problem") or {}
     delivery = inputs.get("delivery") or {}
-    return problem.get("project_context") or {key: delivery[key] for key in ("project", "scope") if key in delivery}
+    return problem.get("project_context") or inputs.get("project_context") or {key: delivery[key] for key in ("project", "scope") if key in delivery}
 
 
 def editable_problem(record: dict) -> dict | None:
@@ -89,6 +90,26 @@ def compare_saved(base_id: str, candidate_id: str) -> dict:
     return {"base": descriptor(base), "candidate": descriptor(candidate), "physics": physics,
             "metrics": rows, "input_changes": input_differences(base, candidate)}
 
+
+
+def save_comparison(base_id: str, candidate_id: str) -> dict:
+    key = hashlib.sha256(json.dumps([base_id, candidate_id]).encode()).hexdigest()
+    record_id = f"pair-{key}"
+    try:
+        existing = service.record(record_id)
+    except KeyError:
+        result = compare_saved(base_id, candidate_id)
+        base, candidate = service.record(base_id), service.record(candidate_id)
+        inputs = {"base_id": base_id, "candidate_id": candidate_id}
+        context = study_context(base)
+        if context and context == study_context(candidate):
+            inputs["project_context"] = context
+        if base.get("private") or candidate.get("private"):
+            inputs["problem"] = {"private": True}
+        result["name"] = f'{base["name"]} ↔ {candidate["name"]}'
+        service._save("pair", inputs, result, record_id=record_id)
+        existing = service.record(record_id)
+    return descriptor(existing)
 
 
 def replay_solve(record_id: str, field: bool = True) -> dict:
@@ -252,6 +273,14 @@ def study_report(record: dict, language: str = "es") -> str:
         headings = ("Magnitud", "Valor", "Unidad") if spanish else ("Quantity", "Value", "Unit")
         parts += ["", "| " + " | ".join(headings) + " |", "| --- | ---: | --- |"]
         parts.extend(f"| {label} | {value:.10g} | {unit} |" for label, value, unit in rows)
+    if output.get("metrics"):
+        headings = ("Magnitud", "Base", "Candidato", "Diferencia", "Unidad") if spanish else (
+            "Quantity", "Base", "Candidate", "Difference", "Unit")
+        parts += ["", "| " + " | ".join(headings) + " |", "| --- | ---: | ---: | ---: | --- |"]
+        lang = "es" if spanish else "en"
+        parts.extend(
+            f'| {row["labels"][lang]} | {row["base"]:.10g} | {row["candidate"]:.10g} | {row["delta"]:.10g} | {row["unit"]} |'
+            for row in output["metrics"])
     for caption, value in (("Entrada" if spanish else "Input", inputs), ("Resultado" if spanish else "Result", output)):
         parts += ["", f"## {caption}", "", "```json", json.dumps(value, ensure_ascii=False, indent=2), "```"]
     return "\n".join(parts) + "\n"

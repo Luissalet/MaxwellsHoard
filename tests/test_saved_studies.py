@@ -235,3 +235,24 @@ def test_comparison_identifies_physical_input_changes_by_region(tmp_path, monkey
     }
     page = client.get("/studies/compare", params=params)
     assert "Cambios en la entrada (2)" in page.text and "regions.cpu.power" in page.text
+
+
+def test_saved_comparison_has_a_stable_address_and_its_own_results(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    base, candidate = [service._save("solve", {"problem": {"name": "Sample plate", "thickness": thickness}}, {
+        "physics": "thermal", "summary": {"max_temperature": peak},
+    }) for thickness, peak in ((.001, 25), (.002, 22))]
+    client = TestClient(app, headers={"Accept-Language": "es"})
+    params = {"base": base, "candidate": candidate}
+    dst = "/api/studies/compare/save"
+    first = client.post(dst, json=params).json()
+    assert client.post(dst, json=params).json() == first
+    assert len(service.records()) == 3
+    assert first["uri"] == service.item_uri("record", first["id"])
+    direct = client.get("/", params={"record": first["id"]})
+    assert direct.status_code == 200 and direct.history
+    assert "Cambios en la entrada (1)" in direct.text and "-3 °C" in direct.text
+    report = client.get(f'/api/records/{first["id"]}/report.md')
+    assert "| Temperatura máxima | 25 | 22 | -3 | °C |" in report.text

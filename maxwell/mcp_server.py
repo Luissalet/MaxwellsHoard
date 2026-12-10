@@ -206,6 +206,15 @@ def maxwell_study_report(record_id: str, language: str = "es") -> dict:
 
 
 @mcp.tool()
+def maxwell_save_comparison(base_id: str, candidate_id: str) -> dict:
+    """Save a comparison as a shareable study holding its measurements and input changes."""
+    try:
+        return service._guard(lambda: saved_studies.save_comparison(base_id, candidate_id))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
 def maxwell_send_comparison(base_id: str, candidate_id: str, project: handoffs.Ref | None = None,
                             scope: dict | None = None) -> dict:
     """Send a saved comparison with both revisions to the project's dataset service."""

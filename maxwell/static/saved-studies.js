@@ -158,12 +158,12 @@ function bindSavedOperation(form, payload, locationFor, pending) {
       if (!response.ok) {
         const detail = data.detail;
         message.textContent = [detail?.error, ...(detail?.questions || [])].filter(Boolean).join(' ')
-          || (spanish ? 'No se ha podido calcular el caso.' : 'The case could not be solved.');
+          || (spanish ? 'No se ha podido completar la operación.' : 'The operation could not be completed.');
         return;
       }
       location.href = locationFor(data);
     } catch {
-      message.textContent = spanish ? 'No se ha podido calcular el caso. Puedes reintentarlo.' : 'The case could not be solved. You can try again.';
+      message.textContent = spanish ? 'No se ha podido completar la operación. Puedes reintentarlo.' : 'The operation could not be completed. You can try again.';
     } finally {
       button.disabled = false;
     }
@@ -197,6 +197,11 @@ bindSavedOperation(document.querySelector('#solve-variant'), (fields) => ({
   variant_id: Number(fields.get('variant_id')),
 }), (result) => '/studies/' + encodeURIComponent(result.record_id),
 spanish ? 'Calculando la variante…' : 'Solving the variant…');
+
+bindSavedOperation(document.querySelector('#save-comparison'), (fields) => ({
+  base: fields.get('base'), candidate: fields.get('candidate'),
+}), (result) => '/studies/' + encodeURIComponent(result.id),
+spanish ? 'Guardando la comparación…' : 'Saving the comparison…');
 
 const comparison = document.querySelector('#compare-form');
 comparison?.elements.base.addEventListener('change', () => {

@@ -8,11 +8,12 @@ from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
 
 from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, study_context, study_variants
+from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, save_comparison, study_context, study_variants
 
 
 def language(request: Request) -> str:
@@ -343,6 +344,27 @@ def comparison_inputs(result: dict, lang: str) -> str:
 </details>"""
 
 
+class SaveComparison(BaseModel):
+    base: str
+    candidate: str
+
+
+def comparison_results(result: dict, lang: str) -> tuple[str, str]:
+    columns = ["Magnitud", "Base", "Candidato", "Diferencia"] if lang == "es" else ["Quantity", "Base", "Candidate", "Difference"]
+    header = "".join(f'<th scope="col">{item}</th>' for item in columns)
+    rows = []
+    for metric in result["metrics"]:
+        label = escape(metric["labels"][lang])
+        unit = escape(metric["unit"])
+        values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
+        rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
+    both = "".join(f'<li><strong>{label}</strong> · <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
+                   f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}</li>'
+                   for label, run in zip(columns[1:3], (result["base"], result["candidate"])))
+    table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+    return f'<div class="saved-table" tabindex="0">{table}</div>', f'<ul class="saved-list">{both}</ul>'
+
+
 def install_saved_studies(app: FastAPI) -> None:
     @app.get("/studies", include_in_schema=False)
     def saved_index(request: Request, q: str = "", base: str = ""):
@@ -380,6 +402,15 @@ def install_saved_studies(app: FastAPI) -> None:
             "Cache-Control": "no-store",
         })
 
+    @app.post("/api/studies/compare/save")
+    def save_saved_comparison(body: SaveComparison):
+        try:
+            return save_comparison(body.base, body.candidate)
+        except KeyError:
+            raise HTTPException(404, "Saved study not found.") from None
+        except ProblemError as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/studies/compare", include_in_schema=False)
     def saved_comparison(request: Request, base: str, candidate: str):
         lang = language(request)
@@ -394,25 +425,18 @@ def install_saved_studies(app: FastAPI) -> None:
             return page(lang, title, form + f"<p role='alert'>{missing if error.status_code == 404 else incompatible}</p>",
                         error.status_code)
 
-        columns = ["Magnitud", "Base", "Candidato", "Diferencia"] if lang == "es" else ["Quantity", "Base", "Candidate", "Difference"]
-        header = "".join(f'<th scope="col">{item}</th>' for item in columns)
-        rows = []
-        for metric in result["metrics"]:
-            label = escape(metric["labels"][lang])
-            unit = escape(metric["unit"])
-            values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
-            rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
-        both = "".join(f'<li><strong>{label}</strong> · <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
-                       f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}</li>'
-                       for label, run in zip(columns[1:3], (result["base"], result["candidate"])))
-        table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+        metrics, both = comparison_results(result, lang)
         download_url = "/api/studies/compare.csv?" + urlencode({"base": base, "candidate": candidate})
         download = "Descargar CSV" if lang == "es" else "Download CSV"
         change = "Cambiar cálculos" if lang == "es" else "Change solves"
         delivery = send_form(service.record(base), quote(base, safe=""), lang, candidate=service.record(candidate))
-        return page(lang, title, f'<div class="saved-table" tabindex="0">{table}</div>'
+        save_label = "Guardar comparación" if lang == "es" else "Save comparison"
+        save_form = f"""<section class="study-operation"><form id="save-comparison" data-endpoint="/api/studies/compare/save">
+<input type="hidden" name="base" value="{escape(base)}"><input type="hidden" name="candidate" value="{escape(candidate)}">
+<button type="submit">{save_label}</button></form><p role="status"></p></section>"""
+        return page(lang, title, f'{metrics}{save_form}'
                     f'<p><a href="{escape(download_url)}">{download}</a></p><p id="saved-status" role="status"></p>'
-                    f'{comparison_inputs(result, lang)}<ul class="saved-list">{both}</ul>'
+                    f'{comparison_inputs(result, lang)}{both}'
                     f'{delivery}<details class="compare-controls"><summary>{change}</summary>{form}</details>'
                     f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>')
 
@@ -437,7 +461,9 @@ def install_saved_studies(app: FastAPI) -> None:
                 metrics.append(f'<dt>{spanish if lang == "es" else english}</dt><dd>{number(value)} {unit}</dd>')
         address = escape(record_address(record_id))
         encoded = quote(record_id, safe="")
-        editor = ("Abrir entrada en el editor" if lang == "es" else "Open input in editor")
+        editor = "Abrir entrada en el editor" if lang == "es" else "Open input in editor"
+        edit_link = (f'<a href="/?{urlencode({"record": record_id})}">{editor}</a>'
+                     if record.get("kind") != "pair" else "")
         copy = "Copiar dirección" if lang == "es" else "Copy address"
         arrived = "Abierto desde la familia" if lang == "es" else "Opened from the family"
         arrival_label = f'<p class="saved-arrival" tabindex="-1" data-hoard-arrived>{arrived}: {escape(title)}</p>' if arrival == "family" else ""
@@ -469,14 +495,18 @@ def install_saved_studies(app: FastAPI) -> None:
         report = f'<a href="/api/records/{encoded}/report.md">{report_label}</a>'
         load_case = thermal_case_form(record, encoded, lang) or elastic_case_form(record, encoded, lang)
         variants = variant_form(record, encoded, lang)
+        stored_comparison = ""
+        if record.get("kind") == "pair":
+            results, refs = comparison_results(output, lang)
+            stored_comparison = results + comparison_inputs(output, lang) + refs
         sweep = power_sweep_summary(record, lang) + power_sweep_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
-<p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{sweep}{variants}{load_case}{sources}{deliveries}
+<p class="saved-actions">{replay}{compare}{edit_link}
+<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{stored_comparison}{sweep}{variants}{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

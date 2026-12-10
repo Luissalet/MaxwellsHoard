@@ -43,9 +43,12 @@ def _save(kind: str, inp: dict, out: dict, *, record_id: str | None = None) -> s
     rec = {"id": rid, "kind": kind, "name": name, "created": stamp.isoformat(timespec="seconds"),
            "version": VERSION, "input": inp, "output": _strip(out)}
     target = data_dir() / "records" / f"{rid}.json"
-    pending = target.with_suffix(".tmp")
-    pending.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(pending, target)
+    pending = target.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    try:
+        pending.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(pending, target)
+    finally:
+        pending.unlink(missing_ok=True)
     return rid
 
 

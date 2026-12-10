@@ -78,6 +78,10 @@ def publish_record(record_id: str) -> dict:
         for key, unit, label, _ in METRICS.get(output.get("physics"), ())
         if summary.get(key) is not None
     ]
+    measurements.extend(
+        f'{row["labels"]["en"]}: {row["base"]:.8g} → {row["candidate"]:.8g} {row["unit"]} (Δ {row["delta"]:+.8g})'
+        for row in output.get("metrics", [])
+    )
     address = record["uri"]
     hub.configure("maxwell", str(service.data_dir()))
     result = fam_know.remember({

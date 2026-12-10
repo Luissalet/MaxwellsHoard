@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import pathlib
 import os
+import re
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -91,7 +92,9 @@ def _ok(res):
 
 
 @app.get("/")
-def home():
+def home(record: str | None = None):
+    if record and re.fullmatch(r"pair-[a-f0-9]{64}", record):
+        return RedirectResponse(f"/studies/{record}?arrival=family")
     page = (STATIC / "index.html").read_text(encoding="utf-8")
     language = request_language.get()
     return HTMLResponse(page.replace('<html lang="en"', f'<html lang="{language}"', 1),
