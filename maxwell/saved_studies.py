@@ -284,3 +284,39 @@ def study_report(record: dict, language: str = "es") -> str:
     for caption, value in (("Entrada" if spanish else "Input", inputs), ("Resultado" if spanish else "Result", output)):
         parts += ["", f"## {caption}", "", "```json", json.dumps(value, ensure_ascii=False, indent=2), "```"]
     return "\n".join(parts) + "\n"
+
+
+
+class SavedRefinement(BaseModel):
+    levels: list[float] | None = None
+    quantities: list[str] | None = None
+
+
+def default_refinement_levels(record: dict) -> list[float]:
+    scale = record["input"].get("refine", 1.0)
+    first = scale if scale <= 2 else scale / 4
+    return [first, 2 * first, 4 * first]
+
+
+def refine_saved_solve(record_id: str, setup: SavedRefinement) -> dict:
+    record = service.record(record_id)
+    problem = editable_problem(record)
+    if record.get("kind") != "solve" or not problem:
+        raise ProblemError("Choose a saved solve as the base.")
+    problem = {**problem, "refinement_source": {"id": record_id, "uri": record_address(record_id)}}
+    levels = default_refinement_levels(record) if setup.levels is None else setup.levels
+    return service.study_refinement(problem, quantities=setup.quantities, levels=levels)
+
+
+def refinement_quantity(quantity: str, lang: str = "en") -> tuple[str, str]:
+    for values in METRICS.values():
+        for key, unit, english, spanish in values:
+            if key == quantity:
+                return (spanish if lang == "es" else english), unit
+    kind = quantity.split(":", 1)[0]
+    if kind == "probe":
+        kind = quantity.rsplit(":", 1)[-1]
+    units = {"region_avg_temperature": "°C", "probe_temperature": "°C", "temperature": "°C",
+             "probe_displacement": "m", "displacement": "m", "max_abs_ux": "m", "max_abs_uy": "m",
+             "probe_von_mises": "Pa", "von_mises": "Pa", "ux": "m", "uy": "m"}
+    return quantity, units.get(kind, "")

@@ -256,3 +256,21 @@ def test_saved_comparison_has_a_stable_address_and_its_own_results(tmp_path, mon
     assert "Cambios en la entrada (1)" in direct.text and "-3 °C" in direct.text
     report = client.get(f'/api/records/{first["id"]}/report.md')
     assert "| Temperatura máxima | 25 | 22 | -3 | °C |" in report.text
+
+
+def test_mesh_study_from_saved_solve_preserves_origin_and_levels(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("board_ventilation")["problem"]
+    base = service.solve(problem, refine=.5, field=False)
+    client = TestClient(app, headers={"Accept-Language": "es"})
+    response = client.post(f'/api/records/{base["record_id"]}/mesh-study', json={})
+    assert response.status_code == 200
+    output = response.json()
+    assert [level["refine"] for level in output["levels"]] == [.5, 1, 2]
+    record = service.record(output["record_id"])
+    assert record["input"]["problem"]["refinement_source"]["id"] == base["record_id"]
+    assert service.record(base["record_id"])["input"]["problem"] == problem
+    page = client.get(f'/studies/{output["record_id"]}').text
+    assert "Variación final" in page and "Temperatura máxima" in page and base["record_id"] in page

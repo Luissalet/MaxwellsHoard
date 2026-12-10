@@ -13,7 +13,10 @@ from pydantic import BaseModel
 from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, save_comparison, study_context, study_variants
+from .saved_studies import (
+    METRICS, compare_saved, default_refinement_levels, geometry_asset, geometry_ref,
+    record_address, refinement_quantity, save_comparison, study_context, study_variants,
+)
 
 
 def language(request: Request) -> str:
@@ -317,6 +320,73 @@ def elastic_case_form(record: dict, encoded: str, lang: str) -> str:
 </form><p role="status"></p></details>"""
 
 
+def mesh_study_form(record: dict, encoded: str, lang: str) -> str:
+    output = record.get("output") or {}
+    physics = output.get("physics")
+    if record.get("kind") != "solve" or physics not in METRICS or not (record.get("input") or {}).get("problem"):
+        return ""
+    spanish = lang == "es"
+    title = "Comprobar convergencia de malla" if spanish else "Check mesh convergence"
+    label = "Niveles de refinamiento (separados por espacios)" if spanish else "Refinement levels (space separated)"
+    quantities = "Magnitudes" if spanish else "Quantities"
+    run = "Calcular refinamiento" if spanish else "Run mesh refinement"
+    levels = " ".join(f"{value:g}" for value in default_refinement_levels(record))
+    defaults = {"max_temperature", "max_displacement", "max_von_mises"}
+    summary = output.get("summary") or {}
+    choices = "".join(
+        f'<label><input type="checkbox" name="quantities" value="{key}" {"checked" if key in defaults else ""}>'
+        f'{es if spanish else en}</label>'
+        for key, _, en, es in METRICS[physics] if summary.get(key) is not None)
+    return f"""<details class="load-case" id="mesh-study">
+<summary>{title}</summary>
+<form data-endpoint="/api/records/{encoded}/mesh-study">
+<label>{label}<input name="levels" value="{levels}" required></label>
+<fieldset class="refine-quantities"><legend>{quantities}</legend>{choices}</fieldset>
+<button type="submit">{run}</button>
+</form><p role="status"></p></details>"""
+
+
+def refinement_summary(record: dict, lang: str) -> str:
+    if record.get("kind") != "refinement":
+        return ""
+    output = record.get("output") or {}
+    spanish = lang == "es"
+    messages = {
+        "converging": ("Convergiendo", "Converging"),
+        "converged": ("Convergido", "Converged"),
+        "oscillating": ("Oscilante", "Oscillating"),
+        "not converging (singular point or mesh too coarse)": ("No converge", "Not converging"),
+    }
+    origin = ((record.get("input") or {}).get("problem") or {}).get("refinement_source") or {}
+    origin_label = "Abrir cálculo de origen" if spanish else "Open source solve"
+    back = f'<p><a href="{study_url(origin["id"])}">{origin_label}</a></p>' if origin.get("id") else ""
+    title = "Convergencia de malla" if spanish else "Mesh convergence"
+    measurements = "Mediciones por nivel" if spanish else "Measurements by level"
+    columns = ("Magnitud", "Variación final", "Error estimado", "Orden", "Estado") if spanish else (
+        "Quantity", "Last change", "Estimated error", "Order", "Status")
+    levels = ("Nivel", "Tamaño (m)", "Incógnitas") if spanish else ("Level", "Size (m)", "Unknowns")
+    quantities = [(key, *refinement_quantity(key, lang)) for key in output.get("quantities", {})]
+    summary_rows = []
+    level_rows = []
+    for key, label, _ in quantities:
+        stats = output["quantities"][key]
+        change = number(100 * stats["relative_change_last"]) + " %"
+        error = number(100 * stats["estimated_error_last"]) + " %" if "estimated_error_last" in stats else "—"
+        order = number(stats["observed_order"]) if "observed_order" in stats else "—"
+        status = messages.get(stats.get("status"), ("Sin estimación", "No estimate"))[0 if spanish else 1]
+        summary_rows.append(f'<tr><th scope="row">{escape(label)}</th><td>{change}</td><td>{error}</td><td>{order}</td><td>{status}</td></tr>')
+    for row in output.get("levels", []):
+        values = "".join(f'<td>{number(row["values"][key])} {escape(unit)}</td>' for key, _, unit in quantities)
+        level_rows.append(f'<tr><th scope="row">×{number(row["refine"])}</th><td>{number(row["size"])}</td>'
+                          f'<td>{row["unknowns"]}</td>{values}</tr>')
+    summary_head = "".join(f'<th scope="col">{label}</th>' for label in columns)
+    level_head = "".join(f'<th scope="col">{escape(label)}</th>' for label in (*levels, *(label for _, label, _ in quantities)))
+    return f"""<section><h2>{title}</h2>{back}
+<div class="saved-table" tabindex="0"><table><thead><tr>{summary_head}</tr></thead><tbody>{"".join(summary_rows)}</tbody></table></div>
+<h3>{measurements}</h3>
+<div class="saved-table" tabindex="0"><table><thead><tr>{level_head}</tr></thead><tbody>{"".join(level_rows)}</tbody></table></div></section>"""
+
+
 def number(value: float) -> str:
     return f"{value:.8g}"
 
@@ -500,13 +570,14 @@ def install_saved_studies(app: FastAPI) -> None:
             results, refs = comparison_results(output, lang)
             stored_comparison = results + comparison_inputs(output, lang) + refs
         sweep = power_sweep_summary(record, lang) + power_sweep_form(record, encoded, lang)
+        mesh = refinement_summary(record, lang) + mesh_study_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions">{replay}{compare}{edit_link}
-<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{stored_comparison}{sweep}{variants}{load_case}{sources}{deliveries}
+<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{stored_comparison}{mesh}{sweep}{variants}{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

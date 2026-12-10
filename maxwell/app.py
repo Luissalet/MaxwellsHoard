@@ -15,7 +15,7 @@ from . import family, service
 from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
 from .saved_studies import (
-    ElasticCase, PowerSweep, ThermalCase, editable_problem, replay_solve,
+    ElasticCase, PowerSweep, SavedRefinement, ThermalCase, editable_problem, refine_saved_solve, replay_solve,
     solve_elastic_case, solve_power_sweep, solve_study_variant, solve_thermal_case,
 )
 from .saved_studies_ui import install_saved_studies
@@ -192,6 +192,14 @@ def replay_record(record_id: str, body: ReplayIn):
 def thermal_case(record_id: str, body: ThermalCase):
     try:
         return _ok(service._guard(lambda: solve_thermal_case(record_id, body)))
+    except KeyError:
+        raise HTTPException(404, "unknown record") from None
+
+
+@app.post("/api/records/{record_id}/mesh-study")
+def saved_mesh_study(record_id: str, body: SavedRefinement):
+    try:
+        return _ok(service._guard(lambda: refine_saved_solve(record_id, body)))
     except KeyError:
         raise HTTPException(404, "unknown record") from None
 

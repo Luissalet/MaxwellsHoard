@@ -181,6 +181,12 @@ bindSavedOperation(thermal, (fields) => ({
   name: fields.get('name'),
 }), comparisonLocation, spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…');
 
+bindSavedOperation(document.querySelector('#mesh-study form'), (fields) => ({
+  levels: fields.get('levels').trim().split(/\s+/).filter(Boolean).map((value) => Number(value.replace(',', '.'))),
+  quantities: fields.getAll('quantities'),
+}), (result) => '/studies/' + encodeURIComponent(result.record_id),
+spanish ? 'Calculando el refinamiento…' : 'Running mesh refinement…');
+
 bindSavedOperation(document.querySelector('#power-sweep form'), (fields) => ({
   powers_w: fields.get('powers_w').trim().split(/\s+/).filter(Boolean).map((value) => Number(value.replace(',', '.'))),
 }), (result) => '/studies/' + encodeURIComponent(result.record_id),

@@ -139,6 +139,17 @@ def maxwell_thermal_case(record_id: str, power_w: float, area_mm: saved_studies.
 
 
 @mcp.tool()
+def maxwell_refine_saved(record_id: str, levels: list[float] | None = None,
+                         quantities: list[str] | None = None) -> dict:
+    """Save a convergence study for a saved solve. Default levels include its recorded refinement factor."""
+    setup = saved_studies.SavedRefinement(levels=levels, quantities=quantities)
+    try:
+        return service._guard(lambda: saved_studies.refine_saved_solve(record_id, setup))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
 def maxwell_power_sweep(record_id: str, powers_w: list[float]) -> dict:
     """Compare additional whole-plate heat loads in watts without saving individual solves."""
     sweep = saved_studies.PowerSweep(powers_w=powers_w)

@@ -48,3 +48,7 @@
 #power-sweep textarea { display: block; box-sizing: border-box; width: min(100%, 22rem); font: inherit; margin-top: .5rem; }
 .input-changes table { table-layout: fixed; }
 .input-changes code { white-space: normal; }
+#mesh-study form > label { display: block; }
+#mesh-study input[name="levels"] { display: block; max-width: 100%; }
+.refine-quantities label { display: inline-flex; gap: .35rem; margin-inline-end: .75rem; align-items: center; }
+.refine-quantities input { min-height: 0; }
