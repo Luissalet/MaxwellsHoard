@@ -5,18 +5,21 @@ import pathlib
 import os
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import service
+from . import family, service
+from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
 from .localization import preferred_language, request_language
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
 app = FastAPI(title="Maxwell's Hoard", version=service.VERSION)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.include_router(family.router)
+fam_open.install_fastapi(app)
 install_copilot(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")), app_name="Maxwell's Hoard")
 
 
@@ -76,7 +79,10 @@ def _ok(res):
 
 @app.get("/")
 def home():
-    return FileResponse(STATIC / "index.html")
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    language = request_language.get()
+    return HTMLResponse(page.replace('<html lang="en"', f'<html lang="{language}"', 1),
+                        headers={"Content-Language": language, "Vary": "Accept-Language"})
 
 
 @app.get("/api/health")
@@ -159,8 +165,12 @@ def records(limit: int = 100):
 
 
 @app.get("/api/records/{record_id}")
-def record(record_id: str):
+def record(record_id: str, response: Response):
     try:
-        return service.record(record_id)
+        record = service.record(record_id)
     except KeyError:
-        raise HTTPException(404, "unknown record")
+        raise HTTPException(404, "unknown record") from None
+    except (OSError, ValueError):
+        raise HTTPException(500, "saved record could not be read") from None
+    response.headers["Cache-Control"] = "no-store"
+    return {**record, "related": family.related_title(record) is not None}

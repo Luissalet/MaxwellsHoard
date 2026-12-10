@@ -69,7 +69,9 @@
       {
         "uri": "hoard://maxwell/record/{id}",
         "path": "/?record={id}"
-      }
+      },
+      {"uri": "hoard://maxwell/example/{id}", "path": "/?example={id}"},
+      {"uri": "hoard://maxwell/reference/{id}", "path": "/?reference={id}"}
     ],
     "isolated_instance": {
       "data_env": "MAXWELL_DATA",
@@ -86,8 +88,6 @@
   "skills": {"slugs": ["plate-thermal-stress-check", "measured-improvement", "verification-loop"], "limit": 3},
   "x-knowledge": {
     "writes": [],
-    "events": [
-      "maxwell.study.completed"
-    ]
+    "events": []
   }
 }

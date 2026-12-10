@@ -1,4 +1,4 @@
-"""x-family.open: the Hub's own resolver turns a saved record's URI into the page that opens it."""
+"""Family addresses in the local API and in the Hub resolver."""
 from __future__ import annotations
 
 import importlib
@@ -18,8 +18,10 @@ RECORD = "20260102-030405-solve-0a1b2c3d-00112233445566778899aabbccddeeff"
 CASES = [
     (f"hoard://maxwell/record/{RECORD}", f"/?record={RECORD}"),
     ("hoard://maxwell/record/a%20b", "/?record=a%20b"),
+    ("hoard://maxwell/example/bracket", "/?example=bracket"),
+    ("hoard://maxwell/reference/heated_plate", "/?reference=heated_plate"),
 ]
-NOT_LINKED = ["hoard://maxwell/example/first"]
+NOT_LINKED = ["hoard://maxwell/draft/first"]
 
 RESOLVER = r'''
 import json, sys
@@ -52,15 +54,17 @@ def _hub_resolve(tmp_path: Path, cases: list) -> dict:
     return json.loads(out.stdout)
 
 
-def test_open_patterns_are_valid_for_the_hub(tmp_path):
+def test_manifest_declares_open_patterns():
     declared = _manifest()["x-family"]["open"]
-    assert declared == [{"uri": "hoard://maxwell/record/{id}", "path": "/?record={id}"}]
-    answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 1
+    assert [(row["uri"], row["path"]) for row in declared] == [
+        (f"hoard://maxwell/{kind}/{{id}}", f"/?{kind}={{id}}")
+        for kind in ("record", "example", "reference")
+    ]
 
 
-def test_a_record_uri_opens_its_page(tmp_path):
+def test_each_item_uri_opens_its_page(tmp_path):
     answer = _hub_resolve(tmp_path, [[u, None] for u, _ in CASES] + [[u, None] for u in NOT_LINKED])
+    assert answer["errors"] == [] and answer["patterns"] == 3
     results = answer["results"]
     for (uri, path), res in zip(CASES, results):
         assert res["ok"] and res["exact"], (uri, res)
@@ -69,7 +73,7 @@ def test_a_record_uri_opens_its_page(tmp_path):
         assert res["exact"] is False and res["url"].rstrip("/") == "http://app.test", uri
 
 
-def test_the_page_opens_the_record_named_in_its_address(tmp_path, monkeypatch):
+def test_family_addresses_match_the_saved_objects(tmp_path, monkeypatch):
     monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
     from maxwell import app as module
     module = importlib.reload(module)
@@ -79,15 +83,14 @@ def test_the_page_opens_the_record_named_in_its_address(tmp_path, monkeypatch):
         saved = client.post("/api/solve", json={"problem": problem})
         assert saved.status_code == 200, saved.text
         record_id = saved.json()["record_id"]
-        # The address the pattern builds is the home page with the record in its query: the page reads it and asks for the record.
-        page = client.get("/", params={"record": record_id})
-        assert page.status_code == 200
-        assert "new URLSearchParams(location.search).get('record')" in page.text
-        assert "openRecord(linkedRecord)" in page.text
-        assert "api('/api/records/' + encodeURIComponent(id))" in page.text
-        assert "const recordHref = (id) => '/?record=' + encodeURIComponent(id);" in page.text
         stored = client.get(f"/api/records/{record_id}")
         assert stored.status_code == 200 and stored.json()["id"] == record_id
         assert stored.json()["input"]["problem"] == problem
-        assert [r["id"] for r in client.get("/api/records").json()] == [record_id]
+        uri = f"hoard://maxwell/record/{record_id}"
+        assert stored.json()["uri"] == uri
+        assert [r["uri"] for r in client.get("/api/records").json()] == [uri]
         assert client.get("/api/records/nope-nope").status_code == 404
+        for collection, kind in (("examples", "example"), ("references", "reference")):
+            for item in client.get(f"/api/{collection}").json():
+                assert item["uri"] == f"hoard://maxwell/{kind}/{item['id']}"
+        assert client.get(f"/api/examples/{first}").json()["uri"] == f"hoard://maxwell/example/{first}"

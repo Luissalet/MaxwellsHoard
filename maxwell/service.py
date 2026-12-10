@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import uuid
+from urllib.parse import quote
 
 from . import examples
 from .fem import run
@@ -16,6 +17,10 @@ from .model import MATERIALS, ProblemError, validate
 from .studies import compare, design_search, refinement, reference_cases, verify_reference
 
 VERSION = "0.1.0"
+
+
+def item_uri(kind: str, item_id: str) -> str:
+    return f"hoard://maxwell/{kind}/{quote(item_id, safe='')}"
 
 
 def data_dir() -> pathlib.Path:
@@ -34,7 +39,7 @@ def _save(kind: str, inp: dict, out: dict) -> str:
     stamp = dt.datetime.now(dt.timezone.utc)
     digest = hashlib.sha256(json.dumps(inp, sort_keys=True).encode()).hexdigest()[:8]
     rid = f"{stamp:%Y%m%d-%H%M%S}-{kind}-{digest}-{uuid.uuid4().hex}"
-    name = (inp.get("problem") or {}).get("name") or inp.get("case") or kind
+    name = (inp.get("problem") or {}).get("name") or out.get("name") or inp.get("case") or kind
     rec = {"id": rid, "kind": kind, "name": name, "created": stamp.isoformat(timespec="seconds"),
            "version": VERSION, "input": inp, "output": _strip(out)}
     target = data_dir() / "records" / f"{rid}.json"
@@ -56,11 +61,11 @@ def materials():
 
 
 def example_list():
-    return examples.listing()
+    return [{**row, "uri": item_uri("example", row["id"])} for row in examples.listing()]
 
 
 def example(example_id: str):
-    return examples.get(example_id)
+    return {**examples.get(example_id), "uri": item_uri("example", example_id)}
 
 
 def check(problem: dict):
@@ -116,7 +121,8 @@ def study_search(problem: dict, parameters: list[dict], objective: dict, holdout
 
 
 def references():
-    return [{"id": k, "name": v["problem"]["name"], "checks": v["checks"]} for k, v in reference_cases().items()]
+    return [{"id": k, "name": v["problem"]["name"], "checks": v["checks"], "uri": item_uri("reference", k)}
+            for k, v in reference_cases().items()]
 
 
 def verify(case: str, refine: float = 1.0, save: bool = True):
@@ -135,7 +141,10 @@ def records(limit: int = 100):
             rec = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append({k: rec.get(k) for k in ("id", "kind", "name", "created")})
+        if not isinstance(rec, dict):
+            continue
+        row = {k: rec.get(k) for k in ("id", "kind", "name", "created")}
+        out.append({**row, "uri": item_uri("record", f.stem)})
     return out
 
 
@@ -143,9 +152,15 @@ def record(record_id: str):
     if not re.fullmatch(r"[0-9A-Za-z_-]{1,80}", record_id or ""):
         raise KeyError(record_id)
     f = data_dir() / "records" / f"{record_id}.json"
-    if not f.exists():
-        raise KeyError(record_id)
-    return json.loads(f.read_text(encoding="utf-8"))
+    try:
+        record = json.loads(f.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise KeyError(record_id) from None
+    if not isinstance(record, dict):
+        raise ValueError("invalid saved record")
+    problem = (record.get("input") or {}).get("problem") or {}
+    private = record.get("private") is True or (isinstance(problem, dict) and problem.get("private") is True)
+    return {**record, "uri": item_uri("record", record_id), "private": private}
 
 
 def merge_profile(problem: dict | None, profile: dict) -> dict:

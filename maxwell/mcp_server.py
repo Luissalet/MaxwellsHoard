@@ -11,7 +11,7 @@ mcp = MCPServer("Maxwell's Hoard")
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 def maxwell_examples(example_id: str | None = None) -> dict | list:
-    """List the worked commissions (board ventilation, bracket) or return one with its problem, variants and search setup."""
+    """List the worked commissions with family addresses or return one with its problem, variants and search setup."""
     return service.example(example_id) if example_id else service.example_list()
 
 
@@ -61,7 +61,7 @@ def maxwell_design_search(problem: dict, parameters: list[dict], objective: dict
 
 @mcp.tool()
 def maxwell_verify_reference(case: str | None = None, refine: float = 1.0) -> dict | list:
-    """Run an analytical reference (cantilever, heated_plate, convective_wall) and report relative errors; without a case, list them."""
+    """Run an analytical reference (cantilever, heated_plate, convective_wall) and report relative errors; without a case, list them with family addresses."""
     return service.verify(case, refine) if case else service.references()
 
 
@@ -84,7 +84,7 @@ def maxwell_import_geometry(model_id: str | None = None, stl_path: str | None = 
 
 @mcp.tool()
 def maxwell_records(record_id: str | None = None, limit: int = 50) -> dict | list:
-    """List saved studies, or read one with its exact input, output and assumptions."""
+    """List saved studies with family addresses, or read one with its exact input, output and assumptions."""
     if record_id:
         try:
             return service.record(record_id)

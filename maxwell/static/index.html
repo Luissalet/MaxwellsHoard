@@ -12,8 +12,28 @@
   header { display: flex; align-items: baseline; gap: 16px; padding: 18px 24px; border-bottom: 1px solid var(--hoard-border); background: var(--hoard-surface); flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
   header p { margin: 0; color: var(--hoard-text-muted); font-size: 14px; }
-  main { display: grid; grid-template-columns: minmax(320px, 430px) 1fr; gap: 18px; padding: 18px 24px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } }
+  main { display: grid; grid-template-columns: minmax(300px, 430px) minmax(0, 1fr); gap: 18px; padding: 18px 24px; }
+  main > div { min-width: 0; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+    main[data-detail] > div:last-child { order: -1; }
+  }
+  .pane { overflow-wrap: anywhere; }
+  .table-scroll { overflow-x: auto; }
+  .table-scroll:focus-visible, .tabs button:focus-visible, a:focus-visible { outline: 2px solid var(--hoard-accent); outline-offset: -2px; }
+  #field-sel { max-width: 100%; }
+  #family-related { display: block; margin: 16px 0 72px; }
+  [hidden] { display: none !important; }
+  [data-hoard-arrived] { outline: 2px solid var(--hoard-accent); outline-offset: 4px; }
+  a { color: var(--hoard-accent); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .detail-actions a, .detail-actions button { min-height: 34px; display: inline-flex; align-items: center; }
+  .record-heading { margin-top: 16px; }
+  @media (max-width: 520px) {
+    section.hoard-card { padding-inline: 12px; }
+    .tabs button { padding-inline: 8px; }
+  }
   section.hoard-card { padding: 14px 16px; margin-bottom: 16px; }
   h2 { font-family: var(--hoard-font-serif); font-size: 15px; letter-spacing: .02em; margin: 0 0 10px; color: var(--hoard-accent); }
   label { display: block; font-size: 12px; color: var(--hoard-text-dim); margin: 10px 0 4px; }
@@ -44,18 +64,26 @@
   code { font-family: var(--hoard-font-mono); font-size: 12px; }
   #status { min-height: 18px; font-size: 13px; color: var(--hoard-text-muted); margin-top: 8px; }
 </style>
+<script type="module" src="/api/family/related.js"></script>
+<script type="module" src="/api/family/uri-links.js"></script>
 </head>
 <body>
 <header>
   <h1 class="hoard-brand"><img src="/static/app-icon.png" alt="" width="28" height="28">Maxwell's Hoard</h1>
   <p>Steady heat conduction and linear elasticity with stated conditions, reference checks and design search</p>
 </header>
+<div id="arrival-status" class="sr-only" role="status"></div>
 <main>
   <div>
-    <section class="hoard-card">
-      <h2>Commission</h2>
+    <section class="hoard-card" id="commission" tabindex="-1" aria-labelledby="commission-title">
+      <h2 id="commission-title">Commission</h2>
       <label for="example">Worked example</label>
       <select id="example"></select>
+      <div class="detail-actions" id="example-actions" hidden>
+        <a id="example-open">Open example</a>
+        <button type="button" class="hoard-btn" data-copy="example">Copy address</button>
+      </div>
+      <p class="bad" id="example-message" role="status" hidden></p>
       <label for="problem">Problem (SI units, temperatures in °C)</label>
       <textarea id="problem" spellcheck="false"></textarea>
       <div class="row">
@@ -92,19 +120,19 @@
   </div>
   <div>
     <section class="hoard-card">
-      <div class="tabs" role="tablist">
-        <button class="on" data-pane="result">Result</button>
-        <button data-pane="study">Study</button>
-        <button data-pane="refs">References</button>
-        <button data-pane="records">Records</button>
+      <div class="tabs" role="tablist" aria-label="Results and studies">
+        <button class="on" data-pane="result" id="tab-result" role="tab" aria-controls="pane-result">Result</button>
+        <button data-pane="study" id="tab-study" role="tab" aria-controls="pane-study">Study</button>
+        <button data-pane="refs" id="tab-refs" role="tab" aria-controls="pane-refs">References</button>
+        <button data-pane="records" id="tab-records" role="tab" aria-controls="pane-records">Records</button>
       </div>
-      <div class="pane on" id="pane-result">
+      <div class="pane on" id="pane-result" role="tabpanel" aria-labelledby="tab-result">
         <div id="questions"></div>
         <div id="result-empty" class="muted">Pick an example and press Solve.</div>
         <div id="result" hidden>
           <div class="row" style="margin:0 0 10px">
-            <select id="field-sel" style="width:auto"></select>
-            <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="deform" style="width:auto"> deformed shape (exaggerated)</label>
+            <select id="field-sel" aria-label="Field" style="width:auto"></select>
+            <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="deform" style="width:auto"><span>Deformed shape (exaggerated)</span></label>
           </div>
           <div class="canvas-wrap"><canvas id="cv" height="420"></canvas>
             <div class="legend"><span id="lg-min"></span><i></i><span id="lg-max"></span></div></div>
@@ -118,16 +146,109 @@
           <ul class="notes" id="assumptions"></ul>
         </div>
       </div>
-      <div class="pane" id="pane-study"><div class="muted">Run a refinement study, a comparison or a design search.</div></div>
-      <div class="pane" id="pane-refs"><div class="muted">Loading…</div></div>
-      <div class="pane" id="pane-records"><div class="muted">Loading…</div></div>
+      <div class="pane" id="pane-study" role="tabpanel" aria-labelledby="tab-study"><div class="muted">Run a refinement study, a comparison or a design search.</div></div>
+      <div class="pane" id="pane-refs" role="tabpanel" aria-labelledby="tab-refs"><div class="muted">Loading…</div></div>
+      <div class="pane" id="pane-records" role="tabpanel" aria-labelledby="tab-records">
+        <article id="record-open" tabindex="-1" aria-labelledby="record-title" hidden>
+          <a href="/?view=records">Back to records</a>
+          <h2 class="record-heading" id="record-title"></h2>
+          <div class="detail-actions" id="record-actions" hidden>
+            <button type="button" class="hoard-btn" data-copy="record">Copy address</button>
+            <a id="record-json" target="_blank" rel="noopener">View JSON</a>
+            <button type="button" id="related-jump" class="hoard-btn" hidden></button>
+          </div>
+          <div id="record-body"></div>
+          <hoard-related id="family-related" limit="6" hidden></hoard-related>
+        </article>
+        <div id="record-list" class="muted">Loading…</div>
+      </div>
     </section>
   </div>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let examples = [], current = null, lastOperation = null;
+let current = null, lastOperation = null;
+const language = document.documentElement.lang;
+const spanish = language === 'es';
+const translations = new Map(Object.entries({
+  'Steady heat conduction and linear elasticity with stated conditions, reference checks and design search':
+    'Conducción térmica estacionaria y elasticidad lineal con condiciones explícitas, referencias y búsqueda de diseños',
+  'Commission': 'Encargo', 'Worked example': 'Ejemplo resuelto', 'Open example': 'Abrir ejemplo',
+  'Copy address': 'Copiar dirección', 'Address copied': 'Dirección copiada', 'Could not copy the address': 'No se ha podido copiar la dirección',
+  'Problem (SI units, temperatures in °C)': 'Problema (unidades SI, temperaturas en °C)',
+  'Check': 'Comprobar', 'Solve': 'Resolver', 'Refinement study': 'Estudio de refinamiento',
+  'Geometry from Vulcan': 'Geometría de Vulcan',
+  'A constant-thickness STL becomes the profile; physics, materials and conditions of the problem above are kept.':
+    'Un STL de espesor constante se convierte en el perfil y conserva la física, los materiales y las condiciones del problema.',
+  'Vulcan model id': 'Identificador del modelo en Vulcan', "model id in Vulcan's Hoard": "Identificador en Vulcan's Hoard",
+  'or an STL file': 'o un archivo STL', 'Sampling resolution (mm, empty = automatic)': 'Resolución de muestreo (mm, vacío = automática)',
+  'Import geometry': 'Importar geometría', 'Variants': 'Variantes', 'List of {name, changes: {dotted.path: value}}':
+    'Lista de {name, changes: {ruta.con.puntos: valor}}', 'Design search': 'Búsqueda de diseños',
+  'Parameters, objective, held-out cases': 'Parámetros, objetivo y casos reservados', 'Search designs': 'Buscar diseños',
+  'Result': 'Resultado', 'Study': 'Estudio', 'References': 'Referencias', 'Records': 'Registros',
+  'Results and studies': 'Resultados y estudios', 'Pick an example and press Solve.': 'Elige un ejemplo y pulsa Resolver.',
+  'Deformed shape (exaggerated)': 'Forma deformada (exagerada)', 'Field': 'Campo', 'Summary': 'Resumen',
+  'Requirements': 'Requisitos', 'Probes': 'Sondas', 'Assumptions': 'Hipótesis',
+  'Run a refinement study, a comparison or a design search.': 'Ejecuta un estudio de refinamiento, una comparación o una búsqueda de diseños.',
+  'Loading…': 'Cargando…', 'Back to records': 'Volver a los registros', 'View JSON': 'Ver JSON',
+  'This item is no longer available.': 'Este elemento ya no está.', 'Back to examples': 'Volver a los ejemplos',
+  'Back to references': 'Volver a las referencias', 'Open reference': 'Abrir referencia',
+  'Could not load this item.': 'No se ha podido cargar este elemento.', 'Retry': 'Reintentar',
+  'reference': 'referencia', 'kind': 'tipo', 'saved': 'guardado', 'physics': 'física', 'verdict': 'resultado',
+  'when': 'fecha', 'name': 'nombre', 'id': 'identificador', 'quantity': 'magnitud', 'error': 'error', 'source': 'fuente',
+  'solve': 'cálculo', 'refinement': 'refinamiento', 'compare': 'comparación', 'search': 'búsqueda',
+  'thermal': 'térmica', 'elastic': 'elasticidad', 'pass': 'cumple', 'fail': 'no cumple',
+  'No saved studies yet.': 'Aún no hay estudios guardados.', 'Verify': 'Verificar',
+  'Problems with a closed-form answer. The solver is trusted only as far as these pass.':
+    'Problemas con solución analítica. Las comprobaciones indican en qué casos coincide el cálculo.',
+  'Its problem is loaded in the editor.': 'Su problema está cargado en el editor.',
+  'Private item: the memory is not asked.': 'Elemento privado: no se consulta la memoria.',
+  'The central memory is not running.': 'La memoria central no está en marcha.',
+  'The central memory could not answer.': 'La memoria central no ha podido contestar.',
+  'Still looking…': 'Sigue buscando…', 'Changed condition': 'Condición modificada', 'expected': 'esperado',
+  'responds as expected': 'responde como se esperaba', 'unexpected': 'respuesta inesperada',
+  'Reference passes': 'La referencia coincide', 'Reference fails': 'La referencia no coincide',
+  'Which vent layout keeps the board under its temperature limit?': '¿Qué posición de la ventilación mantiene la placa dentro del límite térmico?',
+  'Bracket: deformation and mass for several materials and thicknesses': 'Soporte: deformación y masa con distintos materiales y espesores',
+  'Cantilever beam, end load': 'Viga en voladizo con carga en el extremo',
+  'Square plate, uniform heating, edges at 20 C': 'Placa cuadrada con calentamiento uniforme y bordes a 20 °C',
+  'Wall, fixed temperature one side, convection the other': 'Pared con temperatura fija en un lado y convección en el otro',
+  'Missing information': 'Faltan datos', 'Problem not valid': 'Problema no válido',
+  'No requirements stated.': 'No se han indicado requisitos.', 'No probes.': 'No hay sondas.',
+  'Verdict': 'Resultado', 'Saved as record': 'Guardado como registro', 'Record': 'Registro',
+  'Mesh refinement': 'Refinamiento de malla', 'Comparison': 'Comparación', 'Import': 'Importación',
+  'level': 'nivel', 'element size': 'tamaño del elemento', 'unknowns': 'incógnitas', 'status': 'estado',
+  'observed order': 'orden observado', 'extrapolated': 'extrapolado', 'estimated error': 'error estimado',
+  'variant': 'variante', 'probe': 'sonda', 'values': 'valores', 'limit': 'límite', 'value': 'valor',
+  'meets': 'cumple', 'fails': 'no cumple', 'Finalists re-checked': 'Finalistas comprobados',
+  'parameters': 'parámetros', 'fine mesh': 'malla fina', 'held-out cases': 'casos reservados',
+  'accepted': 'aceptado', 'rejected': 'rechazado',
+  'max temperature': 'temperatura máxima', 'min temperature': 'temperatura mínima',
+  'heat in (sources + flux)': 'calor entrante (fuentes y flujo)', 'energy balance residual': 'residuo del balance energético',
+  'max displacement': 'desplazamiento máximo', 'max von Mises (averaged)': 'tensión de von Mises máxima (promediada)',
+  'safety factor vs yield': 'factor de seguridad frente al límite elástico', 'mass': 'masa',
+  'applied force Fy': 'fuerza aplicada Fy', 'reaction Fy': 'reacción Fy', 'equilibrium residual': 'residuo de equilibrio',
+  'mesh': 'malla', 'Results table': 'Tabla de resultados',
+}));
+const t = (message) => (spanish && translations.get(message)) || message;
+function localize(root) {
+  if (!spanish) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => node.parentElement.closest('script, style, hoard-links') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const message = node.data.trim();
+    if (translations.has(message)) node.data = node.data.replace(message, t(message));
+  }
+  root.querySelectorAll('[aria-label], [placeholder]').forEach((element) => {
+    for (const attr of ['aria-label', 'placeholder']) {
+      if (element.hasAttribute(attr)) element.setAttribute(attr, t(element.getAttribute(attr)));
+    }
+  });
+}
+localize(document.body);
 
 function fmt(v, unit = '') {
   if (v === null || v === undefined) return '—';
@@ -146,7 +267,7 @@ function readJSON(id) {
   try { return JSON.parse($(id).value); } catch (e) { throw new Error(`${id.slice(1)} is not valid JSON: ${e.message}`); }
 }
 async function api(path, body) {
-  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(path, body === undefined ? { signal: AbortSignal.timeout(8000) } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (body !== undefined) {
     const result = j.detail || j;
@@ -154,40 +275,94 @@ async function api(path, body) {
       summary: result.summary, verdict: result.verdict, quantities: result.quantities,
       error: result.error, questions: result.questions };
   }
-  if (!r.ok) { const d = j.detail || j; const err = new Error(d.error || (typeof d === 'string' ? d : JSON.stringify(d))); err.questions = d.questions || []; throw err; }
+  if (!r.ok) { const d = j.detail || j; const err = new Error(d.error || (typeof d === 'string' ? d : JSON.stringify(d))); err.status = r.status; err.questions = d.questions || []; throw err; }
   return j;
 }
+const tabs = [...document.querySelectorAll('.tabs button')];
 function tab(name) {
-  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.pane === name));
-  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + name));
+  tabs.forEach((button) => {
+    const selected = button.dataset.pane === name;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  });
+  document.querySelectorAll('.pane').forEach((pane) => pane.classList.toggle('on', pane.id === 'pane-' + name));
 }
-document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { tab(b.dataset.pane); if (b.dataset.pane === 'records') loadRecords(); }));
+function selectTab(name) {
+  tab(name);
+  if (name === 'records' && $('#record-open').hidden) loadRecords();
+}
+tabs.forEach((button, index) => {
+  button.addEventListener('click', () => selectTab(button.dataset.pane));
+  button.addEventListener('keydown', (event) => {
+    const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+      Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[next].dataset.pane);
+    tabs[next].focus();
+  });
+});
+tab('result');
 
 function showQuestions(err) {
   const q = err.questions || [];
-  $('#questions').innerHTML = `<div class="questions"><b>${q.length ? 'Missing information' : 'Problem not valid'}:</b> ${esc(err.message)}${q.length ? '<ul class="notes">' + q.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>`;
+  $('#questions').innerHTML = `<div class="questions"><b>${t(q.length ? 'Missing information' : 'Problem not valid')}:</b> ${esc(err.message)}${q.length ? '<ul class="notes">' + q.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>`;
   tab('result');
 }
 async function run(label, fn) {
-  busy(true); setStatus(label + '…'); $('#questions').innerHTML = '';
+  label = t(label); busy(true); setStatus(label + '…'); $('#questions').innerHTML = '';
   const t0 = performance.now();
-  try { await fn(); setStatus(`${label}: done in ${((performance.now() - t0) / 1000).toFixed(1)} s`, ''); }
+  try { await fn(); const seconds = ((performance.now() - t0) / 1000).toFixed(1);
+    setStatus(spanish ? `${label} completado en ${seconds.replace('.', ',')} s` : `${label}: done in ${seconds} s`); }
   catch (e) { setStatus(`${label}: ${e.message}`, 'bad'); if (e.questions) showQuestions(e); }
-  finally { busy(false); }
+  finally {
+    busy(false);
+    document.querySelectorAll('.pane.on').forEach(prepareReadOnly);
+  }
 }
 
-async function loadExamples() {
-  examples = await api('/api/examples');
-  $('#example').innerHTML = examples.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
-  await pickExample(examples[0].id);
+const familyHref = (kind, id) => '/?' + new URLSearchParams({ [kind]: id });
+const recordHref = (id) => familyHref('record', id);
+const copyAddresses = {};
+let exampleRequest = 0;
+async function loadExamples(linked) {
+  const examples = await api('/api/examples');
+  $('#example').replaceChildren(...examples.map((e) => new Option(t(e.title), e.id)));
+  const selected = linked === null ? examples[0] : examples.find((row) => row.id === linked);
+  $('#example').value = selected?.id || '';
+  if (selected) await pickExample(selected.id, linked !== null);
+  else if (linked !== null) showExampleError(true);
 }
-async function pickExample(id) {
-  const ex = await api('/api/examples/' + id);
-  $('#problem').value = JSON.stringify(ex.problem, null, 2);
-  $('#variants').value = JSON.stringify(ex.variants || [], null, 2);
-  $('#search').value = ex.search ? JSON.stringify(ex.search, null, 2) : JSON.stringify({ parameters: [], objective: { quantity: 'max_temperature', sense: 'min' }, holdout: [] }, null, 2);
+function showExampleError(missing) {
+  const node = $('#example-message');
+  node.textContent = t(missing ? 'This item is no longer available.' : 'Could not load this item.');
+  const link = document.createElement('a');
+  link.href = '/';
+  link.textContent = t('Back to examples');
+  node.append(' ', link);
+  node.hidden = false;
+  $('#example-actions').hidden = true;
+  arrive($('#commission'));
 }
-$('#example').addEventListener('change', (e) => pickExample(e.target.value));
+async function pickExample(id, linked = false) {
+  const request = ++exampleRequest;
+  try {
+    const ex = await api('/api/examples/' + encodeURIComponent(id));
+    if (request !== exampleRequest) return;
+    $('#problem').value = JSON.stringify(ex.problem, null, 2);
+    $('#variants').value = JSON.stringify(ex.variants || [], null, 2);
+    $('#search').value = JSON.stringify(ex.search || { parameters: [], objective: { quantity: 'max_temperature', sense: 'min' }, holdout: [] }, null, 2);
+    $('#example-open').href = familyHref('example', id);
+    copyAddresses.example = ex.uri;
+    $('#example-actions').hidden = false;
+    $('#example-message').hidden = true;
+    if (linked) arrive($('#commission'), t(ex.title));
+  } catch (error) {
+    if (request === exampleRequest) showExampleError(error.status === 404);
+  }
+}
+$('#example').addEventListener('change', (event) => pickExample(event.target.value));
 
 // ----------------------------------------------------------------- drawing
 const STOPS = [[0, 0, 4], [59, 15, 112], [140, 41, 129], [222, 73, 104], [254, 159, 109], [252, 253, 191]];
@@ -253,10 +428,10 @@ window.addEventListener('resize', draw);
 function showResult(res) {
   current = res; $('#result').hidden = false; $('#result-empty').hidden = true;
   const keys = Object.keys(res.field?.values || {});
-  $('#field-sel').innerHTML = keys.map((k) => `<option value="${k}">${k.replace('_', ' ')}</option>`).join('');
+  $('#field-sel').innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(k.replace('_', ' '))}</option>`).join('');
   $('#deform').parentElement.hidden = res.physics !== 'elastic';
   const S = res.summary, cards = [];
-  const add = (label, v, u, cls = '') => cards.push(`<div class="stat"><b class="${cls}">${fmt(v, u)}</b><span>${esc(label)}</span></div>`);
+  const add = (label, v, u, cls = '') => cards.push(`<div class="stat"><b class="${cls}">${fmt(v, u)}</b><span>${esc(t(label))}</span></div>`);
   if (res.physics === 'thermal') {
     add('max temperature', S.max_temperature, '°C'); add('min temperature', S.min_temperature, '°C');
     for (const [r, v] of Object.entries(S.region_avg_temperature || {})) add(`mean in ${r}`, v, '°C');
@@ -271,9 +446,9 @@ function showResult(res) {
   }
   add('mesh', `${res.mesh.elements} T6 · ${res.mesh.unknowns} unknowns`);
   $('#stats').innerHTML = cards.join('');
-  $('#reqs').innerHTML = res.requirements.length ? reqTable(res.requirements) + `<p>Verdict: <span class="${res.verdict === 'pass' ? 'ok' : 'bad'}">${res.verdict}</span></p>` : '<p class="muted">No requirements stated.</p>';
-  $('#probes').innerHTML = res.probes.length ? `<table><tr><th>probe</th><th>x, y</th><th>values</th></tr>${res.probes.map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.x)}, ${fmt(p.y)}</td><td>${p.error ? esc(p.error) : Object.entries(p).filter(([k]) => !['id', 'x', 'y'].includes(k)).map(([k, v]) => `${k} ${fmt(v)}`).join(' · ')}</td></tr>`).join('')}</table>` : '<p class="muted">No probes.</p>';
-  $('#assumptions').innerHTML = res.assumptions.map((a) => `<li>${esc(a)}</li>`).join('') + (res.record_id ? `<li>Saved as record <code>${esc(res.record_id)}</code></li>` : '');
+  $('#reqs').innerHTML = res.requirements.length ? reqTable(res.requirements) + `<p>Verdict: <span class="${res.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(res.verdict))}</span></p>` : '<p class="muted">No requirements stated.</p>';
+  $('#probes').innerHTML = res.probes.length ? `<table><tr><th>probe</th><th>x, y</th><th>values</th></tr>${res.probes.map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.x)}, ${fmt(p.y)}</td><td>${p.error ? esc(p.error) : Object.entries(p).filter(([k]) => !['id', 'x', 'y'].includes(k)).map(([k, v]) => `${esc(k)} ${fmt(v)}`).join(' · ')}</td></tr>`).join('')}</table>` : '<p class="muted">No probes.</p>';
+  $('#assumptions').innerHTML = res.assumptions.map((a) => `<li>${readOnlyText(a)}</li>`).join('') + (res.record_id ? `<li>${t('Saved as record')} <a href="${recordHref(res.record_id)}"><code>${esc(res.record_id)}</code></a></li>` : '');
   tab('result'); requestAnimationFrame(draw);
 }
 const reqTable = (reqs) => `<table><tr><th>quantity</th><th>limit</th><th>value</th><th></th></tr>${reqs.map((r) => `<tr><td>${esc(r.quantity)}</td><td>${r.max !== undefined ? '≤ ' + fmt(r.max) : ''}${r.min !== undefined ? '≥ ' + fmt(r.min) : ''}</td><td>${fmt(r.value, unitOf(r.quantity))}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'meets' : 'fails'}</td></tr>`).join('')}</table>`;
@@ -291,7 +466,7 @@ $('#btn-refine').addEventListener('click', () => run('Refinement study', async (
     ${r.levels.map((l) => `<tr><td>×${l.refine}</td><td>${fmt(l.size, 'm')}</td><td>${l.unknowns}</td>${qs.map(([q]) => `<td>${fmt(l.values[q], unitOf(q))}</td>`).join('')}</tr>`).join('')}</table>
     <table style="margin-top:12px"><tr><th>quantity</th><th>status</th><th>observed order</th><th>extrapolated</th><th>estimated error</th></tr>
     ${qs.map(([q, v]) => `<tr><td>${esc(q)}</td><td class="${(v.status || '').startsWith('not') ? 'bad' : 'ok'}">${esc(v.status || '—')}</td><td>${fmt(v.observed_order)}</td><td>${fmt(v.extrapolated, unitOf(q))}</td><td>${fmt(v.estimated_error_last)}</td></tr>`).join('')}</table>
-    <p class="muted">Record <code>${esc(r.record_id)}</code>. A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.</p>`;
+    <p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a>. A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.</p>`;
   tab('study');
 }));
 $('#btn-compare').addEventListener('click', () => run('Comparison', async () => {
@@ -299,7 +474,7 @@ $('#btn-compare').addEventListener('click', () => run('Comparison', async () => 
   const qs = [...new Set(r.variants.flatMap((v) => (v.requirements || []).map((x) => x.quantity)))];
   $('#pane-study').innerHTML = `<h2>Variants</h2><table><tr><th>variant</th>${qs.map((q) => `<th>${esc(q)}</th>`).join('')}<th>verdict</th></tr>
     ${r.variants.map((v) => `<tr><td>${esc(v.name)}</td>${qs.map((q) => { const x = (v.requirements || []).find((y) => y.quantity === q); return `<td class="${x ? (x.ok ? '' : 'bad') : ''}">${x ? fmt(x.value, unitOf(q)) : '—'}</td>`; }).join('')}<td class="${v.verdict === 'pass' ? 'ok' : 'bad'}">${esc(v.verdict)}${v.error ? ': ' + esc(v.error) : ''}</td></tr>`).join('')}</table>
-    <p>Meet every requirement: <b>${r.passing.length ? r.passing.map(esc).join(', ') : 'none'}</b></p><p class="muted">Record <code>${esc(r.record_id)}</code></p>`;
+    <p>Meet every requirement: <b>${r.passing.length ? r.passing.map(esc).join(', ') : 'none'}</b></p><p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
 }));
 $('#btn-search').addEventListener('click', () => run('Design search', async () => {
@@ -307,14 +482,14 @@ $('#btn-search').addEventListener('click', () => run('Design search', async () =
   const r = await api('/api/search', { problem: readJSON('#problem'), ...s });
   const oq = r.objective.quantity, tq = r.tradeoff_quantity;
   const front = new Set(r.frontier_ids);
-  const fin = r.finalists.map((f) => `<tr><td>${esc(JSON.stringify(f.changes))}</td><td>${fmt(f.search_objective, unitOf(oq))}</td><td>${fmt(f.fine_objective, unitOf(oq))}</td><td class="${f.fine_verdict === 'pass' ? 'ok' : 'bad'}">${f.fine_verdict}</td><td>${f.holdout.map((h) => `<span class="${h.verdict === 'pass' ? 'ok' : 'bad'}">${esc(h.name)}: ${h.verdict}</span>`).join('<br>') || '—'}</td><td class="${f.accepted ? 'ok' : 'bad'}">${f.accepted ? 'accepted' : 'rejected'}</td></tr>`).join('');
+  const fin = r.finalists.map((f) => `<tr><td>${esc(JSON.stringify(f.changes))}</td><td>${fmt(f.search_objective, unitOf(oq))}</td><td>${fmt(f.fine_objective, unitOf(oq))}</td><td class="${f.fine_verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(f.fine_verdict))}</td><td>${f.holdout.map((h) => `<span class="${h.verdict === 'pass' ? 'ok' : 'bad'}">${esc(h.name)}: ${esc(t(h.verdict))}</span>`).join('<br>') || '—'}</td><td class="${f.accepted ? 'ok' : 'bad'}">${f.accepted ? 'accepted' : 'rejected'}</td></tr>`).join('');
   const rows = r.candidates.filter((c) => front.has(c.id)).sort((a, b) => a.objective - b.objective)
     .map((c) => `<tr><td>${esc(JSON.stringify(c.changes))}</td><td>${fmt(c.objective, unitOf(oq))}</td><td>${fmt(c.second, unitOf(tq || ''))}</td></tr>`).join('');
   $('#pane-study').innerHTML = `<h2>Design search</h2><p>${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.</p>
     <p>Recommended: <b class="${r.recommended ? 'ok' : 'bad'}">${r.recommended ? esc(JSON.stringify(r.recommended.changes)) : 'no candidate survived the checks'}</b></p>
     <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${esc(oq)} (search)</th><th>${esc(oq)} (fine mesh)</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
     <h2 style="margin-top:14px">Trade-off frontier (${esc(oq)} vs ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${esc(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
-    <p class="muted">${esc(r.note)} Record <code>${esc(r.record_id)}</code></p>`;
+    <p class="muted">${readOnlyText(r.note)} ${t('Record')} <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
 }));
 
@@ -331,48 +506,216 @@ $('#btn-import').addEventListener('click', () => run('Import', async () => {
   else throw new Error('give a Vulcan model id or choose an STL file');
   const r = await api('/api/import', body), rep = r.report;
   $('#problem').value = JSON.stringify(r.problem, null, 2);
-  $('#import-report').innerHTML = `Imported ${rep.triangles} triangles, thin axis ${rep.thin_axis}, thickness ${fmt(rep.bbox[['x','y','z'].indexOf(rep.thin_axis)], 'm')}, ${rep.void_rectangles} void rectangles at ${fmt(rep.resolution[0] * 1000)} mm. Volume vs mesh: <span class="${rep.volume_difference < 0.02 ? 'ok' : 'warn'}">${(rep.volume_difference * 100).toFixed(2)} %</span>.<ul class="notes">${rep.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
+  $('#import-report').innerHTML = `Imported ${rep.triangles} triangles, thin axis ${esc(rep.thin_axis)}, thickness ${fmt(rep.bbox[['x','y','z'].indexOf(rep.thin_axis)], 'm')}, ${rep.void_rectangles} void rectangles at ${fmt(rep.resolution[0] * 1000)} mm. Volume vs mesh: <span class="${rep.volume_difference < 0.02 ? 'ok' : 'warn'}">${(rep.volume_difference * 100).toFixed(2)} %</span>.<ul class="notes">${rep.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
 }));
 
-async function loadRefs() {
-  const refs = await api('/api/references');
-  $('#pane-refs').innerHTML = `<p class="muted">Problems with a closed-form answer. The solver is trusted only as far as these pass.</p>` +
-    refs.map((r) => `<div style="margin:10px 0"><b>${esc(r.name)}</b> <button class="hoard-btn" data-ref="${r.id}">Verify</button><div id="ref-${r.id}"></div></div>`).join('');
-  document.querySelectorAll('[data-ref]').forEach((b) => b.addEventListener('click', () => run('Reference ' + b.dataset.ref, async () => {
-    const v = await api('/api/references/' + b.dataset.ref, {});
-    $('#ref-' + b.dataset.ref).innerHTML = `<table><tr><th>quantity</th><th>reference</th><th>Maxwell</th><th>error</th><th>source</th></tr>${v.checks.map((c) => `<tr><td>${esc(c.quantity)}</td><td>${fmt(c.reference)}</td><td>${fmt(c.value)}</td><td class="${c.ok ? 'ok' : 'bad'}">${(c.relative_error * 100).toFixed(4)} %</td><td class="muted">${esc(c.source)}</td></tr>`).join('')}</table>` +
-      (v.changed_condition ? `<p class="muted">Changed condition ${esc(JSON.stringify(v.changed_condition.changes))}: ${fmt(v.changed_condition.before)} → ${fmt(v.changed_condition.after)} (expected ${fmt(v.changed_condition.expected)}) <span class="${v.changed_condition.ok ? 'ok' : 'bad'}">${v.changed_condition.ok ? 'responds as expected' : 'unexpected'}</span></p>` : '') +
-      `<p class="${v.ok ? 'ok' : 'bad'}">${v.ok ? 'Reference passes' : 'Reference fails'}</p>`;
-  })));
+function arrive(target, title) {
+  const update = () => {
+    const active = document.querySelector('[data-hoard-arrived]');
+    if (active && active !== target) active.removeAttribute('data-hoard-arrived');
+    target.setAttribute('data-hoard-arrived', '');
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    $('#arrival-status').textContent = title
+      ? (spanish ? `Abierto desde la familia: ${title}` : `Opened from the family: ${title}`) : '';
+    clearTimeout(arrive.timer);
+    arrive.timer = setTimeout(() => target.removeAttribute('data-hoard-arrived'), 4000);
+  };
+  requestAnimationFrame(update);
 }
-// One saved record, opened by address: /?record=<id> (the page the family's hoard://maxwell/record/<id> links resolve to).
-let openedRecord = null;
-const recordHref = (id) => '/?record=' + encodeURIComponent(id);
-function recordCard(rec) {
-  const out = rec.output || {};
-  const facts = [['kind', rec.kind], ['saved', rec.created], ['physics', out.physics], ['verdict', out.verdict]].filter(([, v]) => v !== undefined && v !== null);
-  return `<div id="record-open" data-record="${esc(rec.id)}"><h3>Record: ${esc(rec.name || rec.kind)}</h3>
-    <p class="muted"><code>${esc(rec.id)}</code> &middot; ${facts.map(([k, v]) => `${k} ${esc(v)}`).join(' &middot; ')} &middot; <a style="color:var(--hoard-accent)" target="_blank" href="/api/records/${encodeURIComponent(rec.id)}">JSON</a></p>
-    ${rec.input?.problem ? '<p class="muted">Its problem is loaded in the editor on the left; press Solve to see the field again.</p>' : ''}</div>`;
+
+function showLoadError(container, missing, retry) {
+  container.replaceChildren();
+  const note = document.createElement('p');
+  note.className = 'bad';
+  note.textContent = t(missing ? 'This item is no longer available.' : 'Could not load this item.');
+  container.append(note);
+  if (!missing) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hoard-btn';
+    button.textContent = t('Retry');
+    button.addEventListener('click', retry, { once: true });
+    container.append(button);
+  }
 }
+
+function prepareReadOnly(container) {
+  localize(container);
+  container.querySelectorAll('table').forEach((table) => {
+    if (table.parentElement.classList.contains('table-scroll')) return;
+    const frame = document.createElement('div');
+    frame.className = 'table-scroll';
+    frame.setAttribute('role', 'region');
+    frame.setAttribute('aria-label', t('Results table'));
+    frame.tabIndex = 0;
+    table.before(frame);
+    frame.append(table);
+  });
+}
+
+const linked = new URLSearchParams(location.search);
+const readOnlyText = (value) => `<hoard-links describe="off" lang="${language}">${esc(value)}</hoard-links>`;
+
+async function loadRefs(selected = null) {
+  const pane = $('#pane-refs');
+  try {
+    const refs = await api('/api/references');
+    const exact = selected === null ? null : refs.find((row) => row.id === selected);
+    if (selected !== null && !exact) {
+      pane.innerHTML = `<div tabindex="-1"><p class="bad">${t('This item is no longer available.')}</p>
+        <a href="/?view=references">${t('Back to references')}</a></div>`;
+      arrive(pane.firstElementChild);
+      return;
+    }
+    pane.innerHTML = `${exact ? `<a href="/?view=references">${t('Back to references')}</a>` : `<p class="muted">${t('Problems with a closed-form answer. The solver is trusted only as far as these pass.')}</p>`}
+      ${(exact ? [exact] : refs).map((row, i) => `<article class="record-heading" tabindex="-1" aria-labelledby="ref-title-${i}">
+        <h2 id="ref-title-${i}">${esc(t(row.name))}</h2><div class="detail-actions">
+          <button type="button" class="hoard-btn" data-ref="${esc(row.id)}">${t('Verify')}</button>
+          ${exact ? `<button type="button" class="hoard-btn" data-copy="reference">${t('Copy address')}</button>` :
+            `<a href="${familyHref('reference', row.id)}">${t('Open reference')}</a>`}
+        </div><div class="reference-result"></div></article>`).join('')}`;
+    pane.querySelectorAll('[data-ref]').forEach((button) => {
+      button.addEventListener('click', () => run(t('Verify'), async () => {
+        const v = await api('/api/references/' + encodeURIComponent(button.dataset.ref), {});
+        const result = button.closest('article').querySelector('.reference-result');
+        result.innerHTML = `<table><tr><th>quantity</th><th>reference</th><th>Maxwell</th><th>error</th><th>source</th></tr>
+          ${v.checks.map((c) => `<tr><td>${esc(c.quantity)}</td><td>${fmt(c.reference)}</td><td>${fmt(c.value)}</td><td class="${c.ok ? 'ok' : 'bad'}">${(c.relative_error * 100).toFixed(4)} %</td><td class="muted">${readOnlyText(c.source)}</td></tr>`).join('')}</table>
+          ${v.changed_condition ? `<p class="muted">${t('Changed condition')} ${esc(JSON.stringify(v.changed_condition.changes))}: ${fmt(v.changed_condition.before)} → ${fmt(v.changed_condition.after)} (${t('expected')} ${fmt(v.changed_condition.expected)}) <span class="${v.changed_condition.ok ? 'ok' : 'bad'}">${t(v.changed_condition.ok ? 'responds as expected' : 'unexpected')}</span></p>` : ''}
+          <p class="${v.ok ? 'ok' : 'bad'}">${t(v.ok ? 'Reference passes' : 'Reference fails')} ·
+          <a href="${recordHref(v.record_id)}">${t('Record')}</a></p>`;
+      }));
+    });
+    if (exact) {
+      copyAddresses.reference = exact.uri;
+      if ($('#tab-refs').getAttribute('aria-selected') === 'true') arrive(pane.querySelector('article'), t(exact.name));
+    }
+  } catch (error) {
+    showLoadError(pane, false, () => loadRefs(selected));
+  }
+}
+
+function recordTitle(record) {
+  const name = String(record.name || '').trim();
+  if (name && name !== record.kind && name !== record.input?.case) return name;
+  return `${t(record.kind)} · Maxwell · ${record.created?.slice(0, 10) || '—'}`;
+}
+
+function renderRecord(record) {
+  const out = record.output || {};
+  const facts = [['kind', record.kind], ['saved', record.created], ['physics', out.physics], ['verdict', out.verdict]]
+    .filter(([, value]) => value !== undefined && value !== null);
+  const title = recordTitle(record);
+  $('#record-title').innerHTML = readOnlyText(title);
+  $('#record-json').href = '/api/records/' + encodeURIComponent(record.id);
+  $('#record-actions').hidden = false;
+  $('#record-open').toggleAttribute('data-private', record.private);
+  copyAddresses.record = record.uri;
+  const summary = Object.entries(out.summary || {}).filter(([, value]) => typeof value === 'number');
+  const notes = out.assumptions?.length ? out.assumptions : (out.note ? [out.note] : []);
+  $('#record-body').innerHTML = `<p class="muted">${facts.map(([key, value]) => `${t(key)}: ${esc(t(value))}`).join(' · ')}</p>
+    ${record.input?.problem ? `<p class="muted">${t('Its problem is loaded in the editor.')}</p>` : ''}
+    ${summary.length ? `<h2>${t('Summary')}</h2><dl>${summary.map(([key, value]) => `<dt>${esc(t(key.replaceAll('_', ' ')))}</dt><dd>${fmt(value, unitOf(key))}</dd>`).join('')}</dl>` : ''}
+    ${notes.length ? `<h2>${t('Assumptions')}</h2><ul class="notes">${notes.map((note) => `<li>${readOnlyText(note)}</li>`).join('')}</ul>` : ''}`;
+  const related = $('#family-related');
+  related.setAttribute('lang', language);
+  related.setAttribute('private-label', t('Private item: the memory is not asked.'));
+  related.setAttribute('uri', record.uri);
+  related.setAttribute('item-title', title);
+  related.hidden = !record.private && !record.related;
+  return title;
+}
+
 async function openRecord(id) {
-  tab('records');
+  const detail = $('#record-open');
+  detail.hidden = false;
+  $('#record-list').hidden = true;
+  $('#record-title').textContent = t('Loading…');
+  $('#record-body').replaceChildren();
+  let title;
   try {
     const rec = await api('/api/records/' + encodeURIComponent(id));
-    openedRecord = rec;
     if (rec.input?.problem) $('#problem').value = JSON.stringify(rec.input.problem, null, 2);
     if (Array.isArray(rec.input?.variants)) $('#variants').value = JSON.stringify(rec.input.variants, null, 2);
-    setStatus('Record ' + rec.id + ' opened.', 'ok');
-  } catch (e) {
-    openedRecord = { missing: id };
+    if (rec.kind === 'search') {
+      const { problem, ...search } = rec.input;
+      $('#search').value = JSON.stringify(search, null, 2);
+    }
+    title = renderRecord(rec);
+  } catch (error) {
+    $('#record-title').textContent = t('Records');
+    showLoadError($('#record-body'), error.status === 404, () => openRecord(id));
   }
-  await loadRecords();
+  if ($('#tab-records').getAttribute('aria-selected') === 'true') arrive(detail, title);
 }
-async function loadRecords() {
-  const recs = await api('/api/records?limit=60');
-  const head = !openedRecord ? '' : openedRecord.missing ? `<p id="record-open" class="bad">No saved record with id <code>${esc(openedRecord.missing)}</code>.</p>` : recordCard(openedRecord);
-  $('#pane-records').innerHTML = head + (recs.length ? `<table><tr><th>when</th><th>kind</th><th>name</th><th>id</th></tr>${recs.map((r) => `<tr><td>${esc(r.created)}</td><td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td><a href="${recordHref(r.id)}" style="color:var(--hoard-accent)"><code>${esc(r.id)}</code></a></td></tr>`).join('')}</table>` : '<p class="muted">No saved studies yet.</p>');
+let recordsRequest;
+function loadRecords() {
+  if (recordsRequest) return recordsRequest;
+  const list = $('#record-list');
+  list.textContent = t('Loading…');
+  recordsRequest = api('/api/records?limit=60').then((rows) => {
+    list.innerHTML = rows.length ? `<table><tr><th>when</th><th>kind</th><th>name</th><th>id</th></tr>
+      ${rows.map((row) => `<tr><td>${esc(row.created)}</td><td>${esc(t(row.kind))}</td>
+        <td><a href="${recordHref(row.id)}">${esc(recordTitle(row))}</a></td><td><code>${esc(row.id)}</code></td></tr>`).join('')}</table>`
+      : `<p class="muted">${t('No saved studies yet.')}</p>`;
+    prepareReadOnly(list);
+  }).catch(() => showLoadError(list, false, loadRecords)).finally(() => { recordsRequest = null; });
+  return recordsRequest;
 }
+
+document.addEventListener('click', async (event) => {
+  const address = copyAddresses[event.target.closest('[data-copy]')?.dataset.copy];
+  if (!address) return;
+  try {
+    await navigator.clipboard.writeText(address);
+    $('#arrival-status').textContent = t('Address copied');
+  } catch {
+    $('#arrival-status').textContent = t('Could not copy the address');
+  }
+});
+const related = $('#family-related');
+let slowTimer;
+related.addEventListener('hoard-related-state', (event) => {
+  clearTimeout(slowTimer);
+  const { state } = event.detail;
+  const count = related.data?.items?.length || 0;
+  const jump = $('#related-jump');
+  jump.textContent = spanish ? `Relacionado (${count})` : `Related (${count})`;
+  jump.hidden = !count;
+  const root = related.shadowRoot;
+  if (!root) return;
+  if (state === 'loading') {
+    slowTimer = setTimeout(() => {
+      const status = root.querySelector('.status');
+      if (related.state === 'loading' && status) status.textContent = t('Still looking…');
+    }, 1500);
+  } else if (state === 'unavailable') {
+    const note = root.querySelector('.note');
+    if (note) note.textContent = t(related.data?.reason === 'memory_unavailable'
+      ? 'The central memory is not running.' : 'The central memory could not answer.');
+  }
+});
+$('#related-jump').addEventListener('click', () => {
+  related.scrollIntoView({ block: 'center' });
+  related.shadowRoot?.querySelector('.head')?.focus({ preventScroll: true });
+});
+function openRelated(event) {
+  if (event.button > 1 || (event.type === 'auxclick' && event.button !== 1)) return;
+  const link = event.composedPath().find((node) => node.dataset?.uri);
+  if (!link || !window.hoardLinks) return;
+  const item = related.data?.items.find((row) => row.uri === link.dataset.uri);
+  if (!item) return;
+  event.preventDefault();
+  event.stopPropagation();
+  link.setAttribute('data-hoard-uri', item.uri);
+  if (item.locator) link.setAttribute('data-hoard-locator', item.locator);
+  // Use the same resolver, startup dialog, local URL check and Hub open as links in read-only text.
+  const opener = window.hoardLinks.enhance($('#record-actions'), { lang: language });
+  opener.open(link, { tab: event.button === 1 || event.ctrlKey || event.metaKey });
+}
+related.addEventListener('click', openRelated, true);
+related.addEventListener('auxclick', openRelated, true);
+
 window.hoardCopilot = {
   context: async () => ({
     editor: { kind: 'physical_problem', draft: $('#problem').value,
@@ -381,9 +724,22 @@ window.hoardCopilot = {
       last_operation: lastOperation && structuredClone(lastOperation) },
   }),
 };
-const linkedRecord = new URLSearchParams(location.search).get('record');
-loadExamples().catch((e) => setStatus(e.message, 'bad')).then(() => linkedRecord && openRecord(linkedRecord)).catch((e) => setStatus(e.message, 'bad'));
-loadRefs().catch((e) => ($('#pane-refs').textContent = e.message));
+const linkedRecord = linked.get('record');
+const linkedExample = linked.get('example');
+const linkedReference = linked.get('reference');
+const view = linked.get('view');
+if (linkedRecord !== null) {
+  $('main').setAttribute('data-detail', '');
+  tab('records');
+  openRecord(linkedRecord);
+} else {
+  loadExamples(linkedExample).catch(() => showExampleError(false));
+  if (linkedReference !== null || view === 'references') {
+    if (linkedReference !== null) $('main').setAttribute('data-detail', '');
+    tab('refs');
+  } else if (view === 'records') selectTab('records');
+}
+loadRefs(linkedRecord === null && linkedExample === null ? linkedReference : null);
 </script>
 </body>
 </html>
