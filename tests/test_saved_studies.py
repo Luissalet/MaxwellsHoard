@@ -214,3 +214,24 @@ def test_power_sweep_saves_one_study_with_ordered_powers_and_temperatures(tmp_pa
     assert record["input"]["problem"]["power_sweep"]["base_id"] == base["record_id"]
     assert len(service.records()) == 2
     assert "Barrido de potencia térmica" in client.get(f'/studies/{output["record_id"]}').text
+
+
+def test_comparison_identifies_physical_input_changes_by_region(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    output = {"physics": "thermal", "summary": {"max_temperature": 25}}
+    base = service._save("solve", {"problem": {"name": "Old case", "regions": [
+        {"id": "cpu", "power": 3}, {"id": "regulator", "power": 2},
+    ]}, "refine": 1.0}, output)
+    candidate = service._save("solve", {"problem": {"name": "New case", "regions": [
+        {"id": "regulator", "power": 2}, {"id": "cpu", "power": 4},
+    ]}, "refine": 2.0}, output)
+    client = TestClient(app, headers={"Accept-Language": "es"})
+    params = {"base": base, "candidate": candidate}
+    changes = client.get("/api/studies/compare", params=params).json()["input_changes"]
+    assert {row["path"]: (row["base"], row["candidate"]) for row in changes} == {
+        "regions.cpu.power": (3, 4), "refine": (1.0, 2.0),
+    }
+    page = client.get("/studies/compare", params=params)
+    assert "Cambios en la entrada (2)" in page.text and "regions.cpu.power" in page.text

@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 from html import escape
 from urllib.parse import quote, urlencode
 
@@ -319,6 +320,29 @@ def number(value: float) -> str:
     return f"{value:.8g}"
 
 
+def comparison_inputs(result: dict, lang: str) -> str:
+    spanish = lang == "es"
+    changes = result.get("input_changes") or []
+    if not changes:
+        message = "Las entradas comparadas coinciden." if spanish else "The compared inputs match."
+        return f"<p>{message}</p>"
+    title = "Cambios en la entrada" if spanish else "Input changes"
+    columns = ("Parámetro", "Base", "Candidato") if spanish else ("Input", "Base", "Candidate")
+    headings = "".join(f'<th scope="col">{label}</th>' for label in columns)
+    rows = []
+    for row in changes:
+        field = f'<th scope="row"><code>{escape(row["path"])}</code></th>'
+        values = []
+        for key, missing in (("base", "added"), ("candidate", "removed")):
+            value = "—" if row["change"] == missing else json.dumps(row[key], ensure_ascii=False)
+            values.append(f'<td><code>{escape(value)}</code></td>')
+        rows.append(f'<tr>{field}{"".join(values)}</tr>')
+    return f"""<details class="compare-controls input-changes">
+<summary>{title} ({len(rows)})</summary>
+<div class="saved-table" tabindex="0"><table><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
+</details>"""
+
+
 def install_saved_studies(app: FastAPI) -> None:
     @app.get("/studies", include_in_schema=False)
     def saved_index(request: Request, q: str = "", base: str = ""):
@@ -388,7 +412,7 @@ def install_saved_studies(app: FastAPI) -> None:
         delivery = send_form(service.record(base), quote(base, safe=""), lang, candidate=service.record(candidate))
         return page(lang, title, f'<div class="saved-table" tabindex="0">{table}</div>'
                     f'<p><a href="{escape(download_url)}">{download}</a></p><p id="saved-status" role="status"></p>'
-                    f'<ul class="saved-list">{both}</ul>'
+                    f'{comparison_inputs(result, lang)}<ul class="saved-list">{both}</ul>'
                     f'{delivery}<details class="compare-controls"><summary>{change}</summary>{form}</details>'
                     f'<script type="module" src="{fam_open.SCRIPT_PATH}"></script>')
 

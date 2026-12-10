@@ -5,6 +5,7 @@ import json
 from pydantic import BaseModel
 
 from . import service
+from .comparison_inputs import input_differences
 from .model import ProblemError, apply_changes
 
 METRICS = {
@@ -85,7 +86,8 @@ def compare_saved(base_id: str, candidate_id: str) -> dict:
         if first is not None and second is not None:
             rows.append({"quantity": key, "unit": unit, "labels": {"en": english, "es": spanish},
                          "base": first, "candidate": second, "delta": second - first})
-    return {"base": descriptor(base), "candidate": descriptor(candidate), "physics": physics, "metrics": rows}
+    return {"base": descriptor(base), "candidate": descriptor(candidate), "physics": physics,
+            "metrics": rows, "input_changes": input_differences(base, candidate)}
 
 
 
