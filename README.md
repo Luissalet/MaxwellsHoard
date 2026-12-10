@@ -40,7 +40,7 @@ For app-only installation, use `pip install -e .` in the virtual environment. Th
 
 Set `MAXWELL_DATA` to change the data directory used by the web app and the study tools. Set `VULCAN_URL` to point model imports at another base URL (default `http://127.0.0.1:5186`).
 
-The web workbench at `/` is in English. It provides a JSON editor with worked examples and input checks, STL import by file or model ID, field maps and an exaggerated deformed shape for elastic solves, result summaries, requirements, probes, assumptions, study tables, reference checks and links to saved record JSON.
+The web workbench uses the browser language for its Spanish and English controls. Open **Compare saved studies** to filter by name, select two solves with the same physics, and compare their values, units and signed differences without running the solver. The comparison links each geometry revision and downloads as CSV.
 
 ## HTTP API
 
@@ -54,10 +54,13 @@ The web workbench at `/` is in English. It provides a JSON editor with worked ex
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
 | POST | `/api/search` | `{problem, parameters, objective}` with optional `holdout`, `search_refine`, `check_refine`, `finalists` and `tradeoff` |
-| POST | `/api/import` | Give one of `model_id` (Vulcan) or `stl_base64`. Optional `problem`, `resolution_mm` and `thin_axis`, plus `units` (`mm`, `m`, `in`) and `name` for uploads |
+| POST | `/api/import` | Give one of `model_id` (Vulcan) or `stl_base64`. Optional `problem`, `resolution_mm` and `thin_axis`, plus `units` (`mm`, `cm`, `m`, `in`) and `name` for uploads |
 | GET | `/api/references` | List analytical reference cases |
 | POST | `/api/references/{case}` | Run a reference with optional `refine` query parameter |
 | GET | `/api/records`, `/api/records/{id}` | saved studies |
+| GET | `/api/studies/compare`, `/api/studies/compare.csv` | saved comparison or CSV |
+| POST | `/api/family/from-variant` | receive a project geometry revision |
+| POST | `/api/studies/{id}/publish`, `/api/studies/{id}/send/{action}` | publish or send a saved study |
 
 `/api/check` returns its diagnosis in the response body with HTTP 200. For computation and import endpoints, problem errors return HTTP 422 with `{status, error, questions}` under `detail`. Schema errors use the framework’s validation detail.
 
@@ -75,16 +78,19 @@ For STL uploads with `units` other than `mm`, the importer interprets the `resol
 
 The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` and `/api/copilot/launcher.js`. Use `MAXWELL_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL` to select the preferred Faustus address. Use `HOARD_FAUSTUS_TOKEN` when the Faustus connection requires a token, and `HOARD_HUB_URL` to set the Hub address for fallback discovery.
 
-**Open by address.** A saved record has the address `hoard://maxwell/record/<id>`. The manifest's `x-family.open` maps it to `/?record=<id>`, so the Hub and the other apps open that record: the page shows it in the Records tab and loads its problem in the editor. Record ids in the Records tab link to the same address, and an unknown id says so. The app asks the family memory nothing about a record.
+A record, example or analytical reference can be opened by its family address. A record detail can copy its address, show related family items, publish its result summary to central memory and retain confirmed destination links after sending measurements or attaching a studied enclosure to an electronic design.
 
-MCP (stdio, `python -m maxwell.mcp_server`) exposes ten Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
+Import accepts a model ID or family address. The profile keeps the geometry reference and its revision. An incoming project STL revision creates a saved thermal baseline with the supplied ambient temperature fixed on the outer edges and no applied heat sources.
+
+MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
 
 | Group | Tools |
 | --- | --- |
 | Pure reads (read-only hint, usable in Faustus Plan mode) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
 | Solving and studies | `maxwell_solve`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | References and geometry | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Records | `maxwell_records` |
+| Records | `maxwell_records`, `maxwell_compare_saved` |
+| Family handoffs | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study` |
 
 `maxwell_solve` returns a compact result and record ID for a completed solve. `maxwell_import_geometry` accepts a model ID or a local `stl_path`. `maxwell_records` lists studies or reads a record by ID.
 

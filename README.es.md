@@ -40,7 +40,7 @@ Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno vir
 
 Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
 
-La interfaz web (`/`) está en inglés. Incluye un editor de JSON con ejemplos y comprobación de entradas, importación de STL por archivo o ID de modelo, mapas de campo y deformada exagerada para cálculos elásticos, resúmenes, requisitos, sondas, hipótesis, tablas de estudios, verificación de referencias y enlaces al JSON de los registros.
+La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación enlaza las revisiones de geometría y se puede descargar en CSV.
 
 ## API HTTP
 
@@ -54,10 +54,13 @@ La interfaz web (`/`) está en inglés. Incluye un editor de JSON con ejemplos y
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
 | POST | `/api/search` | `{problem, parameters, objective}` con `holdout`, `search_refine`, `check_refine`, `finalists` y `tradeoff` opcionales |
-| POST | `/api/import` | Indica uno de `model_id` (Vulcan) o `stl_base64`. Admite `problem`, `resolution_mm` y `thin_axis` opcionales, y `units` (`mm`, `m`, `in`) y `name` al subir un archivo |
+| POST | `/api/import` | Indica uno de `model_id` (Vulcan) o `stl_base64`. Admite `problem`, `resolution_mm` y `thin_axis` opcionales, y `units` (`mm`, `cm`, `m`, `in`) y `name` al subir un archivo |
 | GET | `/api/references` | Lista los casos de referencia analíticos |
 | POST | `/api/references/{case}` | Ejecuta una referencia con el parámetro de consulta `refine` opcional |
 | GET | `/api/records`, `/api/records/{id}` | estudios guardados |
+| GET | `/api/studies/compare`, `/api/studies/compare.csv` | comparación guardada o CSV |
+| POST | `/api/family/from-variant` | recibir una revisión de geometría de un proyecto |
+| POST | `/api/studies/{id}/publish`, `/api/studies/{id}/send/{action}` | publicar o enviar un estudio guardado |
 
 `/api/check` devuelve el diagnóstico en el cuerpo de la respuesta con HTTP 200. En las rutas de cálculo e importación, los errores de problema devuelven HTTP 422 con `{status, error, questions}` dentro de `detail`. Los errores de esquema usan el detalle de validación del framework.
 
@@ -75,16 +78,19 @@ Al subir un STL con `units` distinto de `mm`, la importación interpreta el valo
 
 El panel usa `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` y `/api/copilot/launcher.js`. Usa `MAXWELL_FAUSTUS_URL` o la variable compartida `HOARD_FAUSTUS_URL` para indicar la dirección preferida de Faustus. Usa `HOARD_FAUSTUS_TOKEN` si la conexión a Faustus requiere un token y `HOARD_HUB_URL` para indicar la dirección del Hub para la detección alternativa.
 
-**Abrir por dirección.** Cada registro guardado tiene la dirección `hoard://maxwell/record/<id>`. El bloque `x-family.open` del manifiesto la traduce a `/?record=<id>`, de modo que el Hub y las demás apps abren ese registro: la página lo muestra en la pestaña Records y carga su problema en el editor. Los identificadores de la pestaña Records enlazan a esa misma dirección, y un identificador desconocido se indica como tal. La app no consulta nada sobre un registro en la memoria de la familia.
+Los registros, ejemplos y referencias analíticas se abren por su dirección de familia. Desde la ficha se puede copiar la dirección, ver elementos relacionados, publicar el resumen en la memoria central y conservar los enlaces confirmados al enviar medidas o adjuntar una carcasa estudiada a un diseño electrónico.
 
-MCP (stdio, `python -m maxwell.mcp_server`) expone diez herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
+La importación admite el ID o la dirección de familia de un modelo. El perfil conserva la referencia y la revisión de la geometría. Al recibir una revisión STL de un proyecto, Maxwell guarda un cálculo térmico base con la temperatura ambiente indicada en los bordes exteriores y sin fuentes aplicadas de calor.
+
+MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
 
 | Grupo | Herramientas |
 | --- | --- |
 | Lecturas puras (indicación de solo lectura, usables en modo Plan de Faustus) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
 | Cálculo y estudios | `maxwell_solve`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | Referencias y geometría | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Registros | `maxwell_records` |
+| Registros | `maxwell_records`, `maxwell_compare_saved` |
+| Entregas de familia | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study` |
 
 `maxwell_solve` devuelve un resultado resumido y el ID del registro al completar un cálculo. `maxwell_import_geometry` admite un ID de modelo o un `stl_path` local. `maxwell_records` lista estudios o lee un registro por ID.
 

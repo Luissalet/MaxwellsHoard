@@ -1,10 +1,6 @@
 # Maxwell's Hoard — capacidades para Faustus
 
-Lecturas MCP declaradas: maxwell_examples, maxwell_materials y maxwell_check. Disponibles en modoPlan sin crear estudios. Resolver y ejecutar estudios mantiene su persistencia; no se modifica la política de permisos de Faustus. Conjunto66pruebas positivas.
-
-Estado: v0.1.0, integrado en main y visible en el Hub (arranque explícito). Arranque explícito `python -m maxwell` (puerto 5243). MCP stdio `python -m maxwell.mcp_server`.
-
-Correcciones1982/1985 y familia1987 integradas con la baseecosystem1935, sin revisión aprobada nueva; conservar los votos históricos. Espacio propio maxwell y proyectoFaustus1548272a539c.51pruebas positivas, incluidas15de revisión y MCPstdio real; interfaz probada enBrave con datos inventados.
+Arranque explícito con `python -m maxwell`. MCP stdio con `python -m maxwell.mcp_server`. Faustus recibe el borrador del problema y la última operación mediante el panel compartido. El catálogo MCP se puede descubrir con la aplicación web parada.
 
 ## Puede
 - Resolver conducción térmica estacionaria 2D (fuentes por región, convección en bordes y caras, flujo, temperaturas fijas) con balance de energía.
@@ -19,7 +15,9 @@ Correcciones1982/1985 y familia1987 integradas con la baseecosystem1935, sin rev
 
 La convección de coeficiente cero no fija temperatura. Un requisito de factor de seguridad pregunta por cualquier resistencia de material que falte; sin ese requisito se pueden calcular desplazamientos, pero el factor global queda indefinido. El refinamiento exige niveles crecientes y mallas distintas. El balance térmico sin flujo informa su resolución numérica. Los registros tienen IDs únicos y publicación atómica, preservando lectores deIDs anteriores.
 
-Cada registro guardado tiene la dirección `hoard://maxwell/record/<id>`; `x-family.open` la abre en `/?record=<id>` (pestaña Records con ese registro y su problema en el editor). Pruebas: `tests/test_open_uri.py`.
+Los registros, ejemplos y referencias tienen direcciones de familia declaradas en el manifiesto. En la ficha se puede copiar la dirección, consultar «Relacionado» y publicar en memoria un resumen del resultado.
+
+`maxwell_compare_saved` compara cálculos de la misma física con magnitudes, unidades, diferencias y referencias de geometría. La vista «Comparar estudios guardados» ofrece un CSV. `maxwell_from_variant` recibe un STL de un proyecto con revisión y huella, guarda un cálculo térmico base y devuelve la referencia del estudio. `family_delivery_get` recupera el recibo de una entrega recibida. Maxwell puede enviar medidas como conjunto de datos o anexar una carcasa estudiada a un diseño electrónico si el destino ofrece la operación correspondiente. Los recibos confirmados incluyen un enlace al resultado en el destino.
 
 ## No puede (todavía)
 - 3D, fluidos, radiación explícita, contacto, pandeo, plasticidad, fatiga, transitorios, propiedades dependientes de temperatura.
@@ -27,11 +25,9 @@ Cada registro guardado tiene la dirección `hoard://maxwell/record/<id>`; `x-fam
 - Identificación de parámetros desde medidas reales.
 
 ## Herramientas MCP
-Integración de familia1987: panel canónico mediante `/api/copilot`, borrador actual y última operación con su entrada exacta. El panel usa Faustus y sus modelos globales. Descubrir MCP no arranca HTTP; el Hub dispone de arranque explícito con puerto adaptable. Contrato HTTP agent no implementado; las10 herramientas propias se exponen por MCPstdio.
+Las lecturas de ejemplos, materiales, validación y comparación guardada están declaradas como lecturas MCP. El contrato HTTP de agente expone la recepción de variantes y la consulta de sus recibos al Hub.
 
-maxwell_examples, maxwell_materials, maxwell_check, maxwell_solve, maxwell_refinement, maxwell_compare, maxwell_design_search, maxwell_verify_reference, maxwell_import_geometry, maxwell_records.
-
-Conector nativo permanenteffea74c7-74d3-40ba-8540-9c620e52ed36, servidorMCPe14f84b3, 10herramientas conectado desdeMain. La aplicación HTTP conserva su parada manual; stdio funciona sin arrancarla. Datos QA aislados y ninguna inferencia solicitada para comprobar estos helpers.
+`maxwell_examples`, `maxwell_materials`, `maxwell_check`, `maxwell_solve`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search`, `maxwell_verify_reference`, `maxwell_import_geometry`, `maxwell_records`, `maxwell_compare_saved`, `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study` y `maxwell_send_study`.
 
 ## Skills for the agents that connect
 
