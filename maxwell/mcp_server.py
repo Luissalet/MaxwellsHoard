@@ -104,6 +104,17 @@ def maxwell_compare_saved(base_id: str, candidate_id: str) -> dict:
         return {"status": "invalid", "error": "Saved study not found."}
 
 
+@mcp.tool()
+def maxwell_publish_study(record_id: str) -> dict:
+    """Publish a saved study's address, title and summary in central memory."""
+    from .family import publish_record
+
+    try:
+        return publish_record(record_id)
+    except KeyError:
+        return {"ok": False, "kind": "missing"}
+
+
 try:  # the skills this app carries, for the agent that connects
     from maxwell.hoard_link import skills as _family_skills
     _family_skills.attach(mcp, 'maxwell', root=__file__)

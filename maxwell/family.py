@@ -1,4 +1,4 @@
-"""Read-only family integration for saved engineering studies."""
+"""Family integration for saved engineering studies."""
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -6,8 +6,9 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
 from . import service
-from .hoard_link import fam_open, fam_related
+from .hoard_link import fam_know, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
+from .saved_studies import METRICS, geometry_ref
 
 router = APIRouter()
 RELATED_TIMEOUT_S = 4.0
@@ -58,3 +59,36 @@ def related_record(uri: str = ""):
                 ]
                 answer.pop("error", None)
     return JSONResponse(answer, headers={"Cache-Control": "no-store"})
+
+
+
+def publish_record(record_id: str) -> dict:
+    record = service.record(record_id)
+    if record.get("private"):
+        return {"ok": False, "kind": "private"}
+    output = record["output"]
+    summary = output.get("summary", {})
+    measurements = [
+        f"{label}: {summary[key]:.8g} {unit}".rstrip()
+        for key, unit, label, _ in METRICS.get(output.get("physics"), ())
+        if summary.get(key) is not None
+    ]
+    address = record["uri"]
+    hub.configure("maxwell", str(service.data_dir()))
+    result = fam_know.remember({
+        "uri": address,
+        "kind": "record",
+        "title": record["name"],
+        "text": "\n".join(measurements),
+        "source": geometry_ref(record),
+        "meta": {"study_kind": record["kind"], "physics": output.get("physics"), "verdict": output.get("verdict")},
+    }, idempotency_key=address, timeout_s=6.0)
+    return {key: result[key] for key in ("ok", "kind", "queued") if key in result} | {"uri": address}
+
+
+@router.post("/api/studies/{record_id}/publish")
+def publish_saved_study(record_id: str):
+    try:
+        return publish_record(record_id)
+    except KeyError:
+        return JSONResponse({"ok": False, "kind": "missing"}, status_code=404)

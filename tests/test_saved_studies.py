@@ -81,3 +81,28 @@ def test_family_address_opens_detail_and_resolves_related(tmp_path, monkeypatch)
     assert [call["uri"] for call in calls] == [address]
     assert [call["title"] for call in calls] == ["Bracket study"]
     assert client.get("/studies/missing").status_code == 404
+
+
+def test_publish_saved_study_sends_summary_and_stable_address(tmp_path, monkeypatch):
+    from maxwell import family
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    record_id = service._save("solve", {"problem": {"name": "Sample plate", "internal_parameter": "private input"}}, {
+        "physics": "thermal", "summary": {"max_temperature": 31},
+    })
+    sent = []
+
+    def remember(item, *, idempotency_key, timeout_s):
+        sent.append((item, idempotency_key))
+        return {"ok": True}
+
+    monkeypatch.setattr(family.hub, "configure", lambda *args: None)
+    monkeypatch.setattr(family.fam_know, "remember", remember)
+    app = FastAPI()
+    app.include_router(family.router)
+    response = TestClient(app).post(f"/api/studies/{record_id}/publish")
+    assert response.json()["ok"]
+    item, key = sent[0]
+    assert item["uri"] == key == response.json()["uri"]
+    assert item["text"] == "Maximum temperature: 31 ?C"
+    assert "private input" not in repr(item)

@@ -185,12 +185,15 @@ def install_saved_studies(app: FastAPI) -> None:
         private_label = ("Elemento privado: no se consulta la memoria." if lang == "es" else
                          "Private item: the memory is not asked.")
         sources = geometry_link(geometry_ref(record), lang)
+        publish = "Publicar en la memoria central" if lang == "es" else "Publish to central memory"
+        publish_button = (f'<button type="button" id="publish-study" data-endpoint="/api/studies/{encoded}/publish">{publish}</button>'
+                          if not privacy else "")
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions"><a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a></p>{sources}
+<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}
 <hoard-related uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

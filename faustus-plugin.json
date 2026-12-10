@@ -87,7 +87,7 @@
   },
   "skills": {"slugs": ["plate-thermal-stress-check", "measured-improvement", "verification-loop"], "limit": 3},
   "x-knowledge": {
-    "writes": [],
+    "writes": ["record"],
     "events": []
   }
 }
