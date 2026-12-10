@@ -40,7 +40,7 @@ For app-only installation, use `pip install -e .` in the virtual environment. Th
 
 Set `MAXWELL_DATA` to change the data directory used by the web app and the study tools. Set `VULCAN_URL` to point model imports at another base URL (default `http://127.0.0.1:5186`).
 
-The web workbench uses the browser language for its Spanish and English controls. Open **Compare saved studies** to filter by name, select two solves with the same physics, and compare their values, units and signed differences without running the solver. The comparison links each geometry revision and downloads as CSV.
+The web workbench uses the browser language for its Spanish and English controls. Open **Compare saved studies** to filter by name, select two solves with the same physics, and compare their values, units and signed differences without running the solver. The comparison puts the differences first, links each geometry revision, and downloads as CSV. A saved solve can recompute its field using the original input and refinement without creating another record.
 
 ## HTTP API
 
@@ -59,6 +59,8 @@ The web workbench uses the browser language for its Spanish and English controls
 | POST | `/api/references/{case}` | Run a reference with optional `refine` query parameter |
 | GET | `/api/records`, `/api/records/{id}` | saved studies |
 | GET | `/api/studies/compare`, `/api/studies/compare.csv` | saved comparison or CSV |
+| POST | `/api/records/{id}/replay` | recompute the field of a saved solve |
+| GET | `/api/records/{id}/geometry.stl` | download the recorded STL revision |
 | POST | `/api/family/from-variant` | receive a project geometry revision |
 | POST | `/api/studies/{id}/publish`, `/api/studies/{id}/send/{action}` | publish or send a saved study |
 
@@ -80,7 +82,7 @@ The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy
 
 A record, example or analytical reference can be opened by its family address. A record detail can copy its address, show related family items, publish its result summary to central memory and retain confirmed destination links after sending measurements or attaching a studied enclosure to an electronic design.
 
-Import accepts a model ID or family address. The profile keeps the geometry reference and its revision. An incoming project STL revision creates a saved thermal baseline with the supplied ambient temperature fixed on the outer edges and no applied heat sources.
+Import accepts a model ID or family address. The profile keeps the geometry reference and its revision. If a variant came from a project file revision, the study can retrieve the exact STL bytes. The project and scope carry over when editing the problem and saving another solve, so its measurements can be sent from the new record. An incoming project STL revision creates a saved thermal baseline with the supplied ambient temperature fixed on the outer edges and no applied heat sources.
 
 MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
 
@@ -89,7 +91,7 @@ MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently 
 | Pure reads (read-only hint, usable in Faustus Plan mode) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
 | Solving and studies | `maxwell_solve`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | References and geometry | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Records | `maxwell_records`, `maxwell_compare_saved` |
+| Records | `maxwell_records`, `maxwell_compare_saved`, `maxwell_replay_solve` |
 | Family handoffs | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study` |
 
 `maxwell_solve` returns a compact result and record ID for a completed solve. `maxwell_import_geometry` accepts a model ID or a local `stl_path`. `maxwell_records` lists studies or reads a record by ID.

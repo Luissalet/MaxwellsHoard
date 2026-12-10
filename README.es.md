@@ -40,7 +40,7 @@ Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno vir
 
 Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
 
-La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación enlaza las revisiones de geometría y se puede descargar en CSV.
+La interfaz utiliza el idioma del navegador para los controles en castellano e inglés. En **Comparar estudios guardados** se puede buscar por nombre, elegir dos cálculos de la misma física y ver valores, unidades y diferencias con signo sin ejecutar el solver. La comparación muestra primero las diferencias, enlaza las revisiones de geometría y se puede descargar en CSV. Desde la ficha se puede recalcular el mapa con la entrada y el refinamiento guardados sin crear otro registro.
 
 ## API HTTP
 
@@ -59,6 +59,8 @@ La interfaz utiliza el idioma del navegador para los controles en castellano e i
 | POST | `/api/references/{case}` | Ejecuta una referencia con el parámetro de consulta `refine` opcional |
 | GET | `/api/records`, `/api/records/{id}` | estudios guardados |
 | GET | `/api/studies/compare`, `/api/studies/compare.csv` | comparación guardada o CSV |
+| POST | `/api/records/{id}/replay` | recalcular el mapa de un cálculo guardado |
+| GET | `/api/records/{id}/geometry.stl` | descargar el STL de la revisión guardada |
 | POST | `/api/family/from-variant` | recibir una revisión de geometría de un proyecto |
 | POST | `/api/studies/{id}/publish`, `/api/studies/{id}/send/{action}` | publicar o enviar un estudio guardado |
 
@@ -80,7 +82,7 @@ El panel usa `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` 
 
 Los registros, ejemplos y referencias analíticas se abren por su dirección de familia. Desde la ficha se puede copiar la dirección, ver elementos relacionados, publicar el resumen en la memoria central y conservar los enlaces confirmados al enviar medidas o adjuntar una carcasa estudiada a un diseño electrónico.
 
-La importación admite el ID o la dirección de familia de un modelo. El perfil conserva la referencia y la revisión de la geometría. Al recibir una revisión STL de un proyecto, Maxwell guarda un cálculo térmico base con la temperatura ambiente indicada en los bordes exteriores y sin fuentes aplicadas de calor.
+La importación admite el ID o la dirección de familia de un modelo. El perfil conserva la referencia y la revisión de la geometría. Si la variante llegó como un archivo revisado desde un proyecto, la ficha permite descargar los bytes de ese STL. El proyecto y el ámbito se mantienen al modificar el problema y guardar otro cálculo, de modo que se pueden enviar sus medidas desde la nueva ficha. Al recibir una revisión STL de un proyecto, Maxwell guarda un cálculo térmico base con la temperatura ambiente indicada en los bordes exteriores y sin fuentes aplicadas de calor.
 
 MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
 
@@ -89,7 +91,7 @@ MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell d
 | Lecturas puras (indicación de solo lectura, usables en modo Plan de Faustus) | `maxwell_examples`, `maxwell_materials`, `maxwell_check` |
 | Cálculo y estudios | `maxwell_solve`, `maxwell_refinement`, `maxwell_compare`, `maxwell_design_search` |
 | Referencias y geometría | `maxwell_verify_reference`, `maxwell_import_geometry` |
-| Registros | `maxwell_records`, `maxwell_compare_saved` |
+| Registros | `maxwell_records`, `maxwell_compare_saved`, `maxwell_replay_solve` |
 | Entregas de familia | `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study` |
 
 `maxwell_solve` devuelve un resultado resumido y el ID del registro al completar un cálculo. `maxwell_import_geometry` admite un ID de modelo o un `stl_path` local. `maxwell_records` lista estudios o lee un registro por ID.
