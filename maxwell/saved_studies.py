@@ -3,7 +3,7 @@
 from pydantic import BaseModel
 
 from . import service
-from .model import ProblemError
+from .model import ProblemError, apply_changes
 
 METRICS = {
     "thermal": (
@@ -132,3 +132,37 @@ def solve_thermal_case(record_id: str, case: ThermalCase) -> dict:
                "derived_from": {"id": record_id, "uri": record_address(record_id)}}
     result = service.solve(variant, refine=record["input"].get("refine", 1.0), field=False)
     return {**result, "base_id": record_id}
+
+
+
+def study_variants(record: dict) -> list[dict]:
+    inputs = record.get("input") or {}
+    output = record.get("output") or {}
+    if record.get("kind") == "compare":
+        return [{"id": index, "name": variant.get("name"), "changes": variant.get("changes") or {}}
+                for index, variant in enumerate(inputs.get("variants") or [])]
+    if record.get("kind") == "search":
+        recommended = output.get("recommended")
+        finalists = output.get("finalists") or []
+        if recommended:
+            return [recommended, *(row for row in finalists if row["id"] != recommended["id"])]
+        return finalists
+    return []
+
+
+def solve_study_variant(record_id: str, variant_id: int | None = None) -> dict:
+    record = service.record(record_id)
+    choices = study_variants(record)
+    if not choices:
+        raise ProblemError("This study has no saved variants to solve.")
+    variant = choices[0] if variant_id is None else next((row for row in choices if row["id"] == variant_id), None)
+    if variant is None:
+        raise ProblemError("This variant is not part of the saved study.")
+    inputs = record["input"]
+    problem = apply_changes(editable_problem(record), variant["changes"])
+    label = variant.get("name") or f'#{variant["id"] + 1}'
+    problem["name"] = f'{record["name"]} · {label}'
+    problem["from_study"] = {"id": record_id, "uri": record_address(record_id), "variant_id": variant["id"],
+                             "changes": variant["changes"]}
+    refine = inputs.get("check_refine", 2.0) if record["kind"] == "search" else inputs.get("refine", 1.0)
+    return service.solve(problem, refine=refine, field=False)

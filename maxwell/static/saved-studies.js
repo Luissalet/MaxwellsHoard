@@ -142,35 +142,49 @@ thermal?.elements.coverage.addEventListener('change', () => {
   fields.hidden = !rectangle;
   for (const input of fields.querySelectorAll('input')) input.required = rectangle;
 });
-thermal?.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = event.submitter;
-  const message = thermal.parentElement.querySelector('.thermal-status');
-  const fields = new FormData(thermal);
-  const area = fields.get('coverage') === 'rectangle'
-    ? Object.fromEntries(['x0', 'y0', 'x1', 'y1'].map((key) => [key, Number(fields.get(key))])) : null;
-  button.disabled = true;
-  message.textContent = spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…';
-  try {
-    const response = await fetch(thermal.dataset.endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ power_w: Number(fields.get('power_w')), area_mm: area, name: fields.get('name') }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      const detail = data.detail;
-      message.textContent = [detail?.error, ...(detail?.questions || [])].filter(Boolean).join(' ')
-        || (spanish ? 'No se ha podido calcular el caso.' : 'The case could not be solved.');
-      return;
+function bindSavedOperation(form, payload, locationFor, pending) {
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.submitter || form.querySelector('button');
+    const message = form.parentElement.querySelector('[role=status]');
+    button.disabled = true;
+    message.textContent = pending;
+    try {
+      const response = await fetch(form.dataset.endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload(new FormData(form))),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const detail = data.detail;
+        message.textContent = [detail?.error, ...(detail?.questions || [])].filter(Boolean).join(' ')
+          || (spanish ? 'No se ha podido calcular el caso.' : 'The case could not be solved.');
+        return;
+      }
+      location.href = locationFor(data);
+    } catch {
+      message.textContent = spanish ? 'No se ha podido calcular el caso. Puedes reintentarlo.' : 'The case could not be solved. You can try again.';
+    } finally {
+      button.disabled = false;
     }
-    const query = new URLSearchParams({ base: data.base_id, candidate: data.record_id });
-    location.href = '/studies/compare?' + query;
-  } catch {
-    message.textContent = spanish ? 'No se ha podido calcular el caso. Puedes reintentarlo.' : 'The case could not be solved. You can try again.';
-  } finally {
-    button.disabled = false;
-  }
-});
+  });
+}
+
+function comparisonLocation(result) {
+  return '/studies/compare?' + new URLSearchParams({ base: result.base_id, candidate: result.record_id });
+}
+
+bindSavedOperation(thermal, (fields) => ({
+  power_w: Number(fields.get('power_w')),
+  area_mm: fields.get('coverage') === 'rectangle'
+    ? Object.fromEntries(['x0', 'y0', 'x1', 'y1'].map((key) => [key, Number(fields.get(key))])) : null,
+  name: fields.get('name'),
+}), comparisonLocation, spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…');
+
+bindSavedOperation(document.querySelector('#solve-variant'), (fields) => ({
+  variant_id: Number(fields.get('variant_id')),
+}), (result) => '/studies/' + encodeURIComponent(result.record_id),
+spanish ? 'Calculando la variante…' : 'Solving the variant…');
 
 const comparison = document.querySelector('#compare-form');
 comparison?.elements.base.addEventListener('change', () => {

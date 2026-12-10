@@ -119,6 +119,15 @@ def maxwell_replay_solve(record_id: str, field: bool = False) -> dict:
 
 
 @mcp.tool()
+def maxwell_solve_variant(record_id: str, variant_id: int | None = None) -> dict:
+    """Solve a saved comparison variant or search finalist. By default use the recommended finalist when available."""
+    try:
+        return service._guard(lambda: saved_studies.solve_study_variant(record_id, variant_id))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
 def maxwell_thermal_case(record_id: str, power_w: float, area_mm: saved_studies.ThermalWindow | None = None,
                          name: str = "") -> dict:
     """Add a thermal load in watts to a saved solve. Optional rectangle coordinates are in millimetres."""

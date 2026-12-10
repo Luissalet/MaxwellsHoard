@@ -40,3 +40,8 @@
 .thermal-fields label, .thermal-fields input, .thermal-fields select { display: block; min-width: 0; width: 100%; }
 .thermal-case input, .thermal-case select, .thermal-case button { box-sizing: border-box; min-height: 2.75rem; font: inherit; }
 .thermal-case button { margin-top: .75rem; }
+.study-operation { margin-block: 1.5rem; }
+.study-operation form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.study-operation label { min-width: 0; width: min(100%, 28rem); }
+.study-operation select { display: block; width: 100%; }
+.study-operation select, .study-operation button { min-height: 2.75rem; font: inherit; }

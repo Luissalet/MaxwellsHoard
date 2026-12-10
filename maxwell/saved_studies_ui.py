@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from . import handoffs, service
 from .hoard_link import fam_open, fam_related
 from .localization import preferred_language
-from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, study_context
+from .saved_studies import METRICS, compare_saved, geometry_asset, geometry_ref, record_address, study_context, study_variants
 
 
 def language(request: Request) -> str:
@@ -183,6 +183,29 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
 <div id="confirmed-deliveries" {"" if targets else "hidden"}><h3>{confirmed}</h3><ul>{targets}</ul></div></section>"""
 
 
+def variant_form(record: dict, encoded: str, lang: str) -> str:
+    choices = study_variants(record)
+    if not choices:
+        return ""
+    spanish = lang == "es"
+    title = "Resolver una variante guardada" if spanish else "Solve a saved variant"
+    label = "Variante" if spanish else "Variant"
+    submit = "Resolver variante" if spanish else "Solve variant"
+    recommended = ((record.get("output") or {}).get("recommended") or {}).get("id")
+    best = "Recomendada" if spanish else "Recommended"
+    entries = []
+    for row in choices:
+        name = row.get("name") or f'#{row["id"] + 1}'
+        changes = " · ".join(f"{key} = {value}" for key, value in row["changes"].items())
+        label_text = " · ".join(filter(None, (best if row["id"] == recommended else "", name, changes)))
+        entries.append(f'<option value="{row["id"]}">{escape(label_text)}</option>')
+    return f"""<section class="study-operation"><h2>{title}</h2>
+<form id="solve-variant" data-endpoint="/api/records/{encoded}/variant-solve">
+<label>{label}<select name="variant_id">{"".join(entries)}</select></label>
+<button type="submit">{submit}</button>
+</form><p role="status"></p></section>"""
+
+
 def thermal_case_form(record: dict, encoded: str, lang: str) -> str:
     if record.get("kind") != "solve" or (record.get("output") or {}).get("physics") != "thermal":
         return ""
@@ -335,14 +358,20 @@ def install_saved_studies(app: FastAPI) -> None:
             back = "Comparar con el cálculo base" if lang == "es" else "Compare with the base solve"
             comparison = "/studies/compare?" + urlencode({"base": origin["id"], "candidate": record_id})
             compare = f'<a href="{escape(comparison)}">{back}</a>'
+        provenance = ((record.get("input") or {}).get("problem") or {}).get("from_study") or {}
+        study_origin = ""
+        if provenance.get("id"):
+            back = "Abrir estudio de variantes" if lang == "es" else "Open variant study"
+            study_origin = f'<a href="{study_url(provenance["id"])}">{back}</a>'
         load_case = thermal_case_form(record, encoded, lang)
+        variants = variant_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{load_case}{sources}{deliveries}
+<a href="/api/records/{encoded}">JSON</a>{publish_button}{study_origin}</p>{variants}{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

@@ -161,3 +161,20 @@ def test_comparison_picker_keeps_the_parent_outside_recent_results(tmp_path, mon
         assert f'value="{base}" data-physics="thermal" selected' in base_form
         assert f'value="{candidate}" data-physics="thermal" selected' in candidate_form
         assert f'value="{other}" data-physics="elastic" hidden disabled' in candidate_form
+
+
+def test_solve_saved_variant_uses_recorded_changes_and_mesh(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    example = service.example("bracket")
+    variants = example["variants"][:2]
+    base = service.study_compare(example["problem"], variants, refine=.5)
+    client = TestClient(app)
+    response = client.post(f'/api/records/{base["record_id"]}/variant-solve', json={"variant_id": 1})
+    assert response.status_code == 200
+    output = response.json()
+    record = service.record(output["record_id"])
+    assert record["input"]["problem"]["thickness"] == variants[1]["changes"]["thickness"]
+    assert record["input"]["problem"]["from_study"]["uri"] == service.item_uri("record", base["record_id"])
+    assert output["mesh"] == base["variants"][1]["mesh"]

@@ -195,6 +195,7 @@ const translations = new Map(Object.entries({
   'Deformed shape (exaggerated)': 'Forma deformada (exagerada)', 'Field': 'Campo', 'Summary': 'Resumen',
   'Requirements': 'Requisitos', 'Probes': 'Sondas', 'Assumptions': 'Hipótesis',
   'Run a refinement study, a comparison or a design search.': 'Ejecuta un estudio de refinamiento, una comparación o una búsqueda de diseños.',
+  'Solve a saved variant': 'Resolver una variante guardada',
   'View recomputed field': 'Ver mapa recalculado',
   'Recomputing the saved mesh…': 'Recalculando con la malla guardada…',
   'Field recomputed from the saved input.': 'Mapa recalculado con la entrada guardada.',
@@ -487,7 +488,7 @@ $('#btn-refine').addEventListener('click', () => run('Refinement study', async (
 $('#btn-compare').addEventListener('click', () => run('Comparison', async () => {
   const r = await api('/api/compare', { problem: readJSON('#problem'), variants: readJSON('#variants') });
   const qs = [...new Set(r.variants.flatMap((v) => (v.requirements || []).map((x) => x.quantity)))];
-  $('#pane-study').innerHTML = `<h2>Variants</h2><table><tr><th>variant</th>${qs.map((q) => `<th>${esc(q)}</th>`).join('')}<th>verdict</th></tr>
+  $('#pane-study').innerHTML = `<h2>Variants</h2><p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p><table><tr><th>variant</th>${qs.map((q) => `<th>${esc(q)}</th>`).join('')}<th>verdict</th></tr>
     ${r.variants.map((v) => `<tr><td>${esc(v.name)}</td>${qs.map((q) => { const x = (v.requirements || []).find((y) => y.quantity === q); return `<td class="${x ? (x.ok ? '' : 'bad') : ''}">${x ? fmt(x.value, unitOf(q)) : '—'}</td>`; }).join('')}<td class="${v.verdict === 'pass' ? 'ok' : 'bad'}">${esc(v.verdict)}${v.error ? ': ' + esc(v.error) : ''}</td></tr>`).join('')}</table>
     <p>Meet every requirement: <b>${r.passing.length ? r.passing.map(esc).join(', ') : 'none'}</b></p><p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
@@ -500,7 +501,9 @@ $('#btn-search').addEventListener('click', () => run('Design search', async () =
   const fin = r.finalists.map((f) => `<tr><td>${esc(JSON.stringify(f.changes))}</td><td>${fmt(f.search_objective, unitOf(oq))}</td><td>${fmt(f.fine_objective, unitOf(oq))}</td><td class="${f.fine_verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(f.fine_verdict))}</td><td>${f.holdout.map((h) => `<span class="${h.verdict === 'pass' ? 'ok' : 'bad'}">${esc(h.name)}: ${esc(t(h.verdict))}</span>`).join('<br>') || '—'}</td><td class="${f.accepted ? 'ok' : 'bad'}">${f.accepted ? 'accepted' : 'rejected'}</td></tr>`).join('');
   const rows = r.candidates.filter((c) => front.has(c.id)).sort((a, b) => a.objective - b.objective)
     .map((c) => `<tr><td>${esc(JSON.stringify(c.changes))}</td><td>${fmt(c.objective, unitOf(oq))}</td><td>${fmt(c.second, unitOf(tq || ''))}</td></tr>`).join('');
-  $('#pane-study').innerHTML = `<h2>Design search</h2><p>${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.</p>
+  $('#pane-study').innerHTML = `<h2>Design search</h2>
+    ${r.finalists.length ? `<p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p>` : ''}
+    <p>${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.</p>
     <p>Recommended: <b class="${r.recommended ? 'ok' : 'bad'}">${r.recommended ? esc(JSON.stringify(r.recommended.changes)) : 'no candidate survived the checks'}</b></p>
     <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${esc(oq)} (search)</th><th>${esc(oq)} (fine mesh)</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
     <h2 style="margin-top:14px">Trade-off frontier (${esc(oq)} vs ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${esc(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
