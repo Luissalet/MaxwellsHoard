@@ -168,3 +168,32 @@ def test_send_comparison_as_dataset_preserves_units_revisions_and_receipt(tmp_pa
     assert (row["base_geometry_revision"], row["candidate_geometry_revision"]) == ("r1", "r2")
     assert calls[1][1]["payload"]["row_key"] == "quantity"
     assert receipt["result"]["uri"] in client.get("/studies/compare", params={"base": base, "candidate": candidate}).text
+
+
+def test_study_report_download_matches_saved_project_file(tmp_path, monkeypatch):
+    import base64
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    context = {"project": {"uri": "hoard://atlas/project/example", "revision": "1"}, "scope": {"sphere": "work"}}
+    inputs = {"problem": {"name": "Sample plate", "project_context": context, "domain": {"source_ref": {
+        "uri": "hoard://vulcan/model/plate", "revision": "r3",
+    }}}}
+    record_id = service._save("solve", inputs, {"physics": "thermal", "summary": {"max_temperature": 41}})
+    received = []
+
+    def upload(app_id, operation, arguments, timeout_s):
+        assert (app_id, operation) == ("atlas", "atlas_file_upload")
+        received.append(base64.b64decode(arguments["data"]))
+        return {"ok": True, "data": {"file": {"uri": "hoard://atlas/file/report", "revision": "file-r1"}}}
+
+    monkeypatch.setattr(handoffs, "call_tool", upload)
+    client = TestClient(app, headers={"Accept-Language": "es"})
+    download = client.get(f"/api/records/{record_id}/report.md")
+    assert download.headers["content-type"].startswith("text/markdown")
+    assert "| Temperatura máxima | 41 | °C |" in download.text and "r3" in download.text
+    url = f"/api/studies/{record_id}/send/report"
+    first = client.post(url, json={}).json()
+    assert first["result"]["uri"] == "hoard://atlas/file/report"
+    assert client.post(url, json={}).json() == first
+    assert received == [download.content]
+    assert first["result"]["uri"] in client.get(f"/studies/{record_id}").text

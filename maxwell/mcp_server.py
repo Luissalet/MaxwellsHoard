@@ -178,11 +178,21 @@ def family_delivery_get(request_id: str) -> dict:
 @mcp.tool()
 def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref | None = None,
                        scope: dict | None = None, design: handoffs.Ref | None = None) -> dict:
-    """Send saved measurements as a dataset or attach a studied enclosure to an electronic design."""
+    """Send a saved study as a dataset, enclosure attachment, or Markdown project report."""
     try:
         return handoffs.send_study(record_id, action, handoffs.StudySend(project=project, scope=scope, design=design))
     except KeyError:
         return {"status": "failed", "code": "missing"}
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def maxwell_study_report(record_id: str, language: str = "es") -> dict:
+    """Get a portable Markdown report for a saved study, including exact input and output."""
+    try:
+        record = service.record(record_id)
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+    return {"uri": record["uri"], "markdown": saved_studies.study_report(record, language=language)}
 
 
 @mcp.tool()

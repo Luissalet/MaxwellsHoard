@@ -1,5 +1,7 @@
 """Reopen saved solves and compare their recorded outputs."""
 
+import json
+
 from pydantic import BaseModel
 
 from . import service
@@ -195,3 +197,38 @@ def solve_study_variant(record_id: str, variant_id: int | None = None) -> dict:
                              "changes": variant["changes"]}
     refine = inputs.get("check_refine", 2.0) if record["kind"] == "search" else inputs.get("refine", 1.0)
     return service.solve(problem, refine=refine, field=False)
+
+
+
+def study_report(record: dict, language: str = "es") -> str:
+    spanish = language == "es"
+    output = record.get("output") or {}
+    title = str(record.get("name") or record["id"]).replace("\n", " ").replace("\r", " ")
+    address = record_address(record["id"])
+    source = geometry_ref(record)
+    asset = geometry_asset(record)
+    inputs = record.get("input") or {}
+    problem = inputs.get("problem") or {}
+    parent = problem.get("derived_from") or problem.get("from_study") or {}
+    parts = [f"# {title}", "", f"`{address}`", ""]
+    if record.get("created"):
+        parts += [str(record["created"]), ""]
+    links = (
+        ("Estudio de origen" if spanish else "Source study", parent),
+        ("Modelo de origen" if spanish else "Source model", source),
+        ("Archivo de geometría" if spanish else "Geometry file", asset["file"] if asset else None),
+    )
+    for caption, ref in links:
+        if ref and ref.get("uri"):
+            identity = " · ".join(str(ref[key]) for key in ("uri", "revision", "locator") if ref.get(key))
+            parts.append(f"- {caption} · `{identity}`")
+    values = output.get("summary") or {}
+    rows = [(es if spanish else en, values[key], unit)
+            for key, unit, en, es in METRICS.get(output.get("physics"), ()) if values.get(key) is not None]
+    if rows:
+        headings = ("Magnitud", "Valor", "Unidad") if spanish else ("Quantity", "Value", "Unit")
+        parts += ["", "| " + " | ".join(headings) + " |", "| --- | ---: | --- |"]
+        parts.extend(f"| {label} | {value:.10g} | {unit} |" for label, value, unit in rows)
+    for caption, value in (("Entrada" if spanish else "Input", inputs), ("Resultado" if spanish else "Result", output)):
+        parts += ["", f"## {caption}", "", "```json", json.dumps(value, ensure_ascii=False, indent=2), "```"]
+    return "\n".join(parts) + "\n"

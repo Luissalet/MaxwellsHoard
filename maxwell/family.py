@@ -11,8 +11,9 @@ from pydantic import BaseModel, ValidationError
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
+from .localization import request_language
 from .model import ProblemError
-from .saved_studies import METRICS, geometry_asset, geometry_ref
+from .saved_studies import METRICS, geometry_asset, geometry_ref, study_report
 
 router = APIRouter()
 RELATED_TIMEOUT_S = 4.0
@@ -159,7 +160,7 @@ def agent_call(call: AgentCall):
 @router.post("/api/studies/{record_id}/send/{action}")
 def send_saved_study(record_id: str, action: str, body: handoffs.StudySend):
     try:
-        return handoffs.send_study(record_id, action, body)
+        return handoffs.send_study(record_id, action, body, language=request_language.get())
     except KeyError:
         return JSONResponse({"status": "failed", "code": "missing"}, status_code=404)
 
@@ -173,6 +174,17 @@ def send_saved_comparison(body: handoffs.ComparisonSend):
         raise HTTPException(404, "Saved study not found.") from None
     except ProblemError as error:
         raise HTTPException(422, str(error)) from None
+
+
+@router.get("/api/records/{record_id}/report.md")
+def download_study_report(record_id: str):
+    try:
+        record = service.record(record_id)
+    except KeyError:
+        raise HTTPException(404, "Saved study not found.") from None
+    return Response(study_report(record, language=request_language.get()), media_type="text/markdown", headers={
+        "Content-Disposition": 'attachment; filename="maxwell-study.md"',
+    })
 
 
 @router.get("/api/records/{record_id}/geometry.stl")

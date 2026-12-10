@@ -16,7 +16,7 @@ from .geometry_import import profile_from_stl
 from .hoard_link import fam_open, family as hub
 from .hoard_link._famsvc import call_tool
 from .model import ProblemError
-from .saved_studies import METRICS, compare_saved, geometry_ref, study_context
+from .saved_studies import METRICS, compare_saved, geometry_ref, study_context, study_report
 
 
 class Ref(BaseModel):
@@ -200,7 +200,7 @@ def measurement_table(record: dict) -> bytes:
     return stream.getvalue().encode()
 
 
-def upload_table(project_ref: Ref, request_id: str, filename: str, content: bytes, columns: tuple) -> dict | None:
+def upload_project_file(project_ref: Ref, request_id: str, filename: str, content: bytes) -> dict | None:
     project = fam_open.parse(project_ref.uri)
     if not project or project["app"] != "atlas" or project["kind"] != "project":
         return None
@@ -211,8 +211,15 @@ def upload_table(project_ref: Ref, request_id: str, filename: str, content: byte
     file = (result.get("data") or {}).get("file") or {}
     if not file.get("uri") or not file.get("revision"):
         return None
+    return {"uri": file["uri"], "revision": file["revision"]}
+
+
+def upload_table(project_ref: Ref, request_id: str, filename: str, content: bytes, columns: tuple) -> dict | None:
+    file = upload_project_file(project_ref, request_id, filename, content)
+    if file is None:
+        return None
     return {
-        "table": {"file": {"uri": file["uri"], "revision": file["revision"]}, "mime": "text/csv",
+        "table": {"file": file, "mime": "text/csv",
                   "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)},
         "columns": [{"name": name, "type": kind} for name, kind in columns],
         "row_key": "quantity",
@@ -227,11 +234,13 @@ def with_project(arguments: StudySend, context: dict) -> StudySend | None:
     return arguments.model_copy(update={"project": project, "scope": scope})
 
 
-def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
+def send_study(record_id: str, action: str, arguments: StudySend, *, language: str = "es") -> dict:
     record = service.record(record_id)
     arguments = with_project(arguments, study_context(record))
     if arguments is None:
         return failure("", "missing_project")
+    if action == "report":
+        return send_report(record, arguments.project, language)
     request_id = digest({"record": record_id, "action": action, "arguments": arguments.model_dump()})
     if record["kind"] != "solve":
         return failure(request_id, "needs_solve")
@@ -258,6 +267,24 @@ def send_study(record_id: str, action: str, arguments: StudySend) -> dict:
         return failure(request_id, "unknown_action")
 
     return dispatch_study(record_id, action, request_id, arguments, payload, target, tool, kind)
+
+
+def send_report(record: dict, project: Ref, language: str) -> dict:
+    record_id = record["id"]
+    content = study_report(record, language=language).encode()
+    request_id = digest({"record": record_id, "action": "report", "project": project.model_dump(),
+                         "sha256": hashlib.sha256(content).hexdigest()})
+    for receipt in sent_receipts(record_id, "report"):
+        if receipt["request_id"] == request_id:
+            return receipt
+    configure()
+    file = upload_project_file(project, request_id, f"study-{record_id}-{language}.md", content)
+    if file is None:
+        return failure(request_id, "report_unavailable", True)
+    receipt = {"status": "done", "request_id": request_id, "result": file, "outputs": [],
+               "details": {"study": native_ref(record_id)}}
+    save_receipt(record_id, "report", receipt)
+    return receipt
 
 
 def dispatch_study(record_id: str, action: str, request_id: str, arguments: StudySend, payload: dict,

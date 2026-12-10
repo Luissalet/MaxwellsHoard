@@ -133,7 +133,7 @@ def stl_link(record_id: str, asset: dict | None, lang: str) -> str:
 
 
 def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = None) -> str:
-    if record.get("kind") != "solve" or record.get("private") or (candidate and candidate.get("private")):
+    if record.get("private") or (candidate and candidate.get("private")):
         return ""
     spanish = lang == "es"
     context = handoffs.comparison_project(record, candidate) if candidate else study_context(record)
@@ -162,15 +162,19 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
     targets = "".join(f'<li data-delivery="{escape(receipt["request_id"])}">{family_link(receipt["result"], lang)}'
                       f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
                       for receipt in handoffs.sent_receipts(record["id"], action))
+    is_solve = record.get("kind") == "solve"
+    report_label = "Guardar informe en el proyecto" if spanish else "Save report to project"
+    report = f'<button name="action" value="report">{report_label}</button>' if not candidate else ""
+    make_dataset = f'<button name="action" value="dataset">{dataset}</button>' if is_solve else ""
     geometry = geometry_ref(record) or {}
     attachment = f"""<label>{design_address}<input name="design" placeholder="hoard://shannon/record/…"></label>
 <label>{design_revision}<input name="design_revision"></label>
-<button name="action" value="enclosure">{enclosure}</button>""" if geometry.get("revision") and not candidate else ""
+<button name="action" value="enclosure">{enclosure}</button>""" if is_solve and geometry.get("revision") and not candidate else ""
     project_label_short = "Proyecto y ámbito" if spanish else "Project and scope"
     default = "true" if project else "false"
     return f"""<section class="saved-send"><h2>{heading}</h2>
 <form id="send-study" data-endpoint="{endpoint}" data-inherited="{default}" data-sphere="{escape(sphere)}">
-{pair}<button name="action" value="dataset">{dataset}</button>
+{pair}{make_dataset}{report}
 {attachment}
 <details class="study-project" {"open" if not project else ""}>
 <summary>{project_label_short}</summary>
@@ -396,6 +400,8 @@ def install_saved_studies(app: FastAPI) -> None:
         if provenance.get("id"):
             back = "Abrir estudio de variantes" if lang == "es" else "Open variant study"
             study_origin = f'<a href="{study_url(provenance["id"])}">{back}</a>'
+        report_label = "Descargar informe Markdown" if lang == "es" else "Download Markdown report"
+        report = f'<a href="/api/records/{encoded}/report.md">{report_label}</a>'
         load_case = thermal_case_form(record, encoded, lang) or elastic_case_form(record, encoded, lang)
         variants = variant_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
@@ -404,7 +410,7 @@ def install_saved_studies(app: FastAPI) -> None:
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{publish_button}{study_origin}</p>{variants}{load_case}{sources}{deliveries}
+<a href="/api/records/{encoded}">JSON</a>{report}{publish_button}{study_origin}</p>{variants}{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)
