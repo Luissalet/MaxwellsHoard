@@ -133,3 +133,40 @@ for (const link of document.querySelectorAll('[data-stl]')) {
     }
   });
 }
+
+const thermal = document.querySelector('#thermal-case form');
+thermal?.elements.coverage.addEventListener('change', () => {
+  const rectangle = thermal.elements.coverage.value === 'rectangle';
+  const fields = thermal.querySelector('fieldset');
+  fields.hidden = !rectangle;
+  for (const input of fields.querySelectorAll('input')) input.required = rectangle;
+});
+thermal?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  const message = thermal.parentElement.querySelector('.thermal-status');
+  const fields = new FormData(thermal);
+  const area = fields.get('coverage') === 'rectangle'
+    ? Object.fromEntries(['x0', 'y0', 'x1', 'y1'].map((key) => [key, Number(fields.get(key))])) : null;
+  button.disabled = true;
+  message.textContent = spanish ? 'Calculando el caso térmico…' : 'Solving the thermal case…';
+  try {
+    const response = await fetch(thermal.dataset.endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ power_w: Number(fields.get('power_w')), area_mm: area, name: fields.get('name') }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const detail = data.detail;
+      message.textContent = [detail?.error, ...(detail?.questions || [])].filter(Boolean).join(' ')
+        || (spanish ? 'No se ha podido calcular el caso.' : 'The case could not be solved.');
+      return;
+    }
+    const query = new URLSearchParams({ base: data.base_id, candidate: data.record_id });
+    location.href = '/studies/compare?' + query;
+  } catch {
+    message.textContent = spanish ? 'No se ha podido calcular el caso. Puedes reintentarlo.' : 'The case could not be solved. You can try again.';
+  } finally {
+    button.disabled = false;
+  }
+});

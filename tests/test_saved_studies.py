@@ -120,3 +120,24 @@ def test_replay_saved_solve_restores_field_without_duplicate(tmp_path, monkeypat
     assert replayed["mesh"] == original["mesh"]
     assert replayed["field"]["values"]["temperature"]
     assert len(service.records()) == 1
+
+
+def test_thermal_case_adds_a_load_and_saves_a_link_to_its_baseline(tmp_path, monkeypatch):
+    from maxwell.app import app
+
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    problem = service.example("board_ventilation")["problem"]
+    problem["project_context"] = {"project": {"uri": "hoard://atlas/project/example", "revision": "1"},
+                                  "scope": {"sphere": "work"}}
+    base = service.solve(problem, refine=.5, field=False)
+    client = TestClient(app)
+    url = f'/api/records/{base["record_id"]}/thermal-case'
+    response = client.post(url, json={"power_w": 2, "area_mm": {"x0": 60, "y0": 40, "x1": 80, "y1": 60}})
+    candidate = response.json()
+    assert response.status_code == 200 and candidate["base_id"] == base["record_id"]
+    assert candidate["summary"]["max_temperature"] > base["summary"]["max_temperature"]
+    saved = service.record(candidate["record_id"])["input"]["problem"]
+    assert saved["derived_from"]["uri"] == service.item_uri("record", base["record_id"])
+    assert saved["project_context"] == problem["project_context"]
+    assert saved["regions"][-1] == {"id": "added-heat", "power": 2, "x0": .06, "y0": .04, "x1": .08, "y1": .06}
+    assert service.record(base["record_id"])["input"]["problem"] == problem

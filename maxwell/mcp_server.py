@@ -4,7 +4,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import handoffs, service
+from . import handoffs, saved_studies, service
 
 mcp = MCPServer("Maxwell's Hoard")
 
@@ -114,6 +114,17 @@ def maxwell_replay_solve(record_id: str, field: bool = False) -> dict:
 
     try:
         return service._guard(lambda: replay_solve(record_id, field))
+    except KeyError:
+        return {"status": "invalid", "error": "Saved study not found."}
+
+
+@mcp.tool()
+def maxwell_thermal_case(record_id: str, power_w: float, area_mm: saved_studies.ThermalWindow | None = None,
+                         name: str = "") -> dict:
+    """Add a thermal load in watts to a saved solve. Optional rectangle coordinates are in millimetres."""
+    case = saved_studies.ThermalCase(power_w=power_w, area_mm=area_mm, name=name)
+    try:
+        return service._guard(lambda: saved_studies.solve_thermal_case(record_id, case))
     except KeyError:
         return {"status": "invalid", "error": "Saved study not found."}
 

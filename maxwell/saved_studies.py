@@ -1,5 +1,7 @@
 """Reopen saved solves and compare their recorded outputs."""
 
+from pydantic import BaseModel
+
 from . import service
 from .model import ProblemError
 
@@ -94,3 +96,39 @@ def replay_solve(record_id: str, field: bool = True) -> dict:
     if result["status"] == "solved":
         result.update(record_id=record_id, replayed=True)
     return result
+
+
+
+class ThermalWindow(BaseModel):
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+class ThermalCase(BaseModel):
+    power_w: float
+    area_mm: ThermalWindow | None = None
+    name: str = ""
+
+
+def solve_thermal_case(record_id: str, case: ThermalCase) -> dict:
+    record = service.record(record_id)
+    problem = editable_problem(record)
+    if record.get("kind") != "solve" or not problem or problem.get("physics") != "thermal":
+        raise ProblemError("Choose a saved thermal solve as the base.")
+    if case.area_mm:
+        area = {key: value / 1000 for key, value in case.area_mm.model_dump().items()}
+    else:
+        area = {"x0": 0.0, "y0": 0.0, "x1": problem["domain"]["width"], "y1": problem["domain"]["height"]}
+    regions = problem.get("regions") or []
+    ids = {region.get("id") for region in regions}
+    source_id = "added-heat"
+    while source_id in ids:
+        source_id += "-next"
+    source = {"id": source_id, **area, "power": case.power_w}
+    variant = {**problem, "regions": [*regions, source],
+               "name": case.name.strip() or f'{record["name"]} · {case.power_w:+g} W',
+               "derived_from": {"id": record_id, "uri": record_address(record_id)}}
+    result = service.solve(variant, refine=record["input"].get("refine", 1.0), field=False)
+    return {**result, "base_id": record_id}

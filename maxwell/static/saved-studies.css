@@ -32,3 +32,11 @@
 .compare-controls summary { width: fit-content; cursor: pointer; min-height: 2.75rem; align-content: center; }
 .compare-controls #compare-form { margin-block: .5rem 1rem; }
 .saved-table td { font-variant-numeric: tabular-nums; }
+.thermal-case { margin-block: 1.5rem; border-block: 1px solid var(--hoard-border, #444); }
+.thermal-case summary { width: fit-content; min-height: 2.75rem; align-content: center; cursor: pointer; }
+.thermal-case p { max-width: 62ch; }
+.thermal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; }
+.thermal-case fieldset { margin: .75rem 0 0; min-width: 0; }
+.thermal-fields label, .thermal-fields input, .thermal-fields select { display: block; min-width: 0; width: 100%; }
+.thermal-case input, .thermal-case select, .thermal-case button { box-sizing: border-box; min-height: 2.75rem; font: inherit; }
+.thermal-case button { margin-top: .75rem; }

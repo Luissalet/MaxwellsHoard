@@ -144,6 +144,37 @@ def send_form(record: dict, encoded: str, lang: str) -> str:
 <div id="confirmed-deliveries" {"" if targets else "hidden"}><h3>{confirmed}</h3><ul>{targets}</ul></div></section>"""
 
 
+def thermal_case_form(record: dict, encoded: str, lang: str) -> str:
+    if record.get("kind") != "solve" or (record.get("output") or {}).get("physics") != "thermal":
+        return ""
+    spanish = lang == "es"
+    title = "Probar otra carga térmica" if spanish else "Try another heat load"
+    power = "Potencia añadida (W)" if spanish else "Additional power (W)"
+    label = "Nombre del caso" if spanish else "Case name"
+    area = "Zona de aplicación" if spanish else "Applied to"
+    whole = "Toda la placa" if spanish else "Entire plate"
+    rectangle = "Rectángulo" if spanish else "Rectangle"
+    coords = "Esquinas del rectángulo (mm)" if spanish else "Rectangle corners (mm)"
+    help_text = ("La potencia se suma a las fuentes existentes. Se mantienen los materiales y las condiciones de contorno."
+                 if spanish else "Power is added to existing sources. Materials and boundary conditions are carried over.")
+    submit = "Calcular y comparar" if spanish else "Solve and compare"
+    fields = "".join(f'<label>{coord}<input name="{coord}" type="number" step="any"></label>'
+                     for coord in ("x0", "y0", "x1", "y1"))
+    return f"""<details class="thermal-case" id="thermal-case">
+<summary>{title}</summary><p>{help_text}</p>
+<form data-endpoint="/api/records/{encoded}/thermal-case">
+<div class="thermal-fields">
+<label>{power}<input name="power_w" type="number" step="any" required></label>
+<label>{area}<select name="coverage"><option value="whole">{whole}</option><option value="rectangle">{rectangle}</option></select></label>
+<label>{label}<input name="name"></label>
+</div>
+<fieldset hidden><legend>{coords}</legend><div class="thermal-fields">{fields}</div></fieldset>
+<button type="submit">{submit}</button>
+</form>
+<p role="status" class="thermal-status"></p>
+</details>"""
+
+
 def number(value: float) -> str:
     return f"{value:.8g}"
 
@@ -259,13 +290,19 @@ def install_saved_studies(app: FastAPI) -> None:
         compare_label = "Comparar este cálculo" if lang == "es" else "Compare this solve"
         compare = (f'<a href="/studies?base={encoded}#compare-form">{compare_label}</a>'
                    if record.get("kind") == "solve" else "")
+        origin = ((record.get("input") or {}).get("problem") or {}).get("derived_from") or {}
+        if origin.get("id"):
+            back = "Comparar con el cálculo base" if lang == "es" else "Compare with the base solve"
+            comparison = "/studies/compare?" + urlencode({"base": origin["id"], "candidate": record_id})
+            compare = f'<a href="{escape(comparison)}">{back}</a>'
+        load_case = thermal_case_form(record, encoded, lang)
         deliveries = send_form(record, encoded, lang)
         content = f"""<script type="module" src="{fam_related.SCRIPT_PATH}"></script>
 <script type="module" src="{fam_open.SCRIPT_PATH}"></script>
 {arrival_label}<p><code id="saved-address">{address}</code> <button type="button" id="copy-address">{copy}</button></p>
 <p id="saved-status" role="status"></p><dl class="saved-metrics">{"".join(metrics)}</dl>
 <p class="saved-actions">{replay}{compare}<a href="/?{urlencode({"record": record_id})}">{editor}</a>
-<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{sources}{deliveries}
+<a href="/api/records/{encoded}">JSON</a>{publish_button}</p>{load_case}{sources}{deliveries}
 <hoard-related id="family-related" uri="{address}" item-title="{escape(title)}" limit="6"
  lang="{lang}" private-label="{private_label}" {privacy}></hoard-related>"""
         return page(lang, title, content)

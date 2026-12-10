@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from . import family, service
 from .hoard_link import fam_open
 from .hoard_link.copilot import install_copilot
-from .saved_studies import editable_problem, replay_solve
+from .saved_studies import ThermalCase, editable_problem, replay_solve, solve_thermal_case
 from .saved_studies_ui import install_saved_studies
 from .localization import preferred_language, request_language
 
@@ -174,6 +174,14 @@ def records(limit: int = 100):
 def replay_record(record_id: str, body: ReplayIn):
     try:
         return _ok(service._guard(lambda: replay_solve(record_id, body.field)))
+    except KeyError:
+        raise HTTPException(404, "unknown record") from None
+
+
+@app.post("/api/records/{record_id}/thermal-case")
+def thermal_case(record_id: str, body: ThermalCase):
+    try:
+        return _ok(service._guard(lambda: solve_thermal_case(record_id, body)))
     except KeyError:
         raise HTTPException(404, "unknown record") from None
 
