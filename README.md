@@ -88,6 +88,8 @@ For STL uploads with `units` other than `mm`, the importer interprets the `resol
 
 `faustus-plugin.json` registers Maxwell as a Faustus plugin. It declares an explicit web launch with an adaptable port. The Faustus button opens the shared panel with the current problem, variants and search draft (including incomplete JSON), plus the last operation, its exact request body and compact result. The conversation, model and tools stay in Faustus.
 
+The manifest's `x-knowledge` block tells the family's central memory what this app knows: the kinds it writes (`record`); it emits no event. See the Hub's docs/KNOWLEDGE.md.
+
 The panel uses `/api/copilot/info`, `/api/copilot/panel.js`, `/api/copilot/proxy` and `/api/copilot/launcher.js`. Use `MAXWELL_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL` to select the preferred Faustus address. Use `HOARD_FAUSTUS_TOKEN` when the Faustus connection requires a token, and `HOARD_HUB_URL` to set the Hub address for fallback discovery.
 
 A record, example or analytical reference can be opened by its family address. A record detail can copy its address, show related family items, publish its result summary to central memory and retain confirmed destination links after sending measurements, turning a comparison into a dataset or attaching a studied enclosure to an electronic design. Comparison datasets carry both study addresses, their geometry revisions, the measured values and their differences. A study can download its Markdown report with the measurements, geometry and exact input and output, or save the same report as an Atlas project file. When sending a study, the project picker searches Atlas by name and fills its address, revision and scope. Manual entry remains available.
