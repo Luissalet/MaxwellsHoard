@@ -46,6 +46,52 @@ for (const field of projectOptions?.querySelectorAll('input') || []) {
   field.addEventListener('invalid', () => { projectOptions.open = true; });
 }
 
+const picker = send?.querySelector('.project-picker');
+if (picker) {
+  const button = picker.querySelector('.find-projects');
+  const message = picker.querySelector('[role=status]');
+  const choices = picker.querySelector('.project-choices');
+  const query = send.elements.project_query;
+  const selection = send.elements.project_choice;
+  let projects = [];
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    choices.hidden = true;
+    message.textContent = spanish ? 'Buscando proyectos…' : 'Finding projects…';
+    try {
+      const params = new URLSearchParams({ q: query.value.trim() });
+      const response = await fetch('/api/studies/projects?' + params);
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error('Project catalogue unavailable');
+      projects = data.projects;
+      const placeholder = new Option(spanish ? 'Elige un proyecto' : 'Choose a project', '');
+      selection.replaceChildren(placeholder, ...projects.map((row, index) => new Option(row.name, String(index))));
+      choices.hidden = projects.length === 0;
+      message.textContent = projects.length ? '' : (spanish ? 'No hay proyectos que coincidan.' : 'No matching projects.');
+    } catch {
+      message.textContent = spanish
+        ? 'No se ha podido consultar Atlas. Puedes indicar el proyecto a mano.'
+        : 'Could not reach Atlas. You can enter the project manually.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  query.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    button.click();
+  });
+  selection.addEventListener('change', () => {
+    if (selection.value === '') return;
+    const project = projects[Number(selection.value)];
+    send.elements.project.value = project.project.uri;
+    send.elements.project_revision.value = project.project.revision;
+    const sphere = send.elements.sphere;
+    if ([...sphere.options].some((option) => option.value === project.scope.sphere)) sphere.value = project.scope.sphere;
+    message.textContent = spanish ? `Seleccionado: ${project.name}` : `Selected: ${project.name}`;
+  });
+}
+
 function showDelivery(answer) {
   const list = deliveries.querySelector('ul');
   if (![...list.children].some((item) => item.dataset.delivery === answer.request_id)) {

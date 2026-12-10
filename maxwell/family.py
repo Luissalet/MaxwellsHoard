@@ -161,6 +161,11 @@ def agent_call(call: AgentCall):
     return handler(arguments)
 
 
+@router.get("/api/studies/projects")
+def study_projects(q: str = ""):
+    return handoffs.project_choices(q)
+
+
 @router.post("/api/studies/{record_id}/send/{action}")
 def send_saved_study(record_id: str, action: str, body: handoffs.StudySend):
     try:

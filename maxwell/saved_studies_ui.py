@@ -179,6 +179,9 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
 <label>{design_revision}<input name="design_revision"></label>
 <button name="action" value="enclosure">{enclosure}</button>""" if is_solve and geometry.get("revision") and not candidate else ""
     project_label_short = "Proyecto y ámbito" if spanish else "Project and scope"
+    find_project = "Buscar proyecto por nombre" if spanish else "Find project by name"
+    search_project = "Buscar proyectos" if spanish else "Find projects"
+    found_project = "Proyecto encontrado" if spanish else "Matching project"
     default = "true" if project else "false"
     return f"""<section class="saved-send"><h2>{heading}</h2>
 <form id="send-study" data-endpoint="{endpoint}" data-inherited="{default}" data-sphere="{escape(sphere)}">
@@ -186,6 +189,12 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
 {attachment}
 <details class="study-project" {"open" if not project else ""}>
 <summary>{project_label_short}</summary>
+<div class="project-picker">
+<label>{find_project}<input name="project_query" type="search"></label>
+<button type="button" class="find-projects">{search_project}</button>
+<label class="project-choices" hidden>{found_project}<select name="project_choice"></select></label>
+<p role="status"></p>
+</div>
 <label>{project_label}<input name="project" placeholder="hoard://atlas/project/…" value="{escape(project.get("uri", ""))}" required></label>
 <label>{revision_label}<input name="project_revision" value="{escape(project.get("revision", ""))}" required></label>
 <label>{sphere_label}<select name="sphere">{options}</select></label>

@@ -230,3 +230,22 @@ def test_refinement_csv_is_the_same_locally_and_in_the_dataset(tmp_path, monkeyp
     assert len({row["sample"] for row in rows}) == 2
     assert {row["unit"] for row in rows} == {"°C"}
     assert float(rows[1]["mesh_size_m"]) < float(rows[0]["mesh_size_m"])
+
+
+def test_project_picker_returns_atlas_reference_and_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAXWELL_DATA", str(tmp_path))
+    queries = []
+
+    def catalogue(app_id, operation, arguments, timeout_s):
+        queries.append((app_id, operation, arguments))
+        return {"ok": True, "data": {"projects": [
+            {"id": "sample", "name": "Sample project", "created": 123.5, "sphere": "work", "path": "omitted"},
+        ]}}
+
+    monkeypatch.setattr(handoffs, "call_tool", catalogue)
+    response = TestClient(app).get("/api/studies/projects", params={"q": "sample"})
+    assert queries == [("atlas", "atlas_projects", {"query": "sample", "state": "active"})]
+    assert response.json() == {"ok": True, "projects": [{
+        "name": "Sample project", "project": {"uri": "hoard://atlas/project/sample", "revision": "123.5"},
+        "scope": {"sphere": "work"},
+    }]}

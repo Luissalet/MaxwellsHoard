@@ -196,6 +196,12 @@ def family_delivery_get(request_id: str) -> dict:
     return handoffs.incoming_receipt(request_id)
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+def maxwell_project_choices(query: str = "") -> dict:
+    """Find active projects by name and return their family references and scope for a study handoff."""
+    return handoffs.project_choices(query)
+
+
 @mcp.tool()
 def maxwell_send_study(record_id: str, action: str, project: handoffs.Ref | None = None,
                        scope: dict | None = None, design: handoffs.Ref | None = None) -> dict:

@@ -52,3 +52,5 @@
 #mesh-study input[name="levels"] { display: block; max-width: 100%; }
 .refine-quantities label { display: inline-flex; gap: .35rem; margin-inline-end: .75rem; align-items: center; }
 .refine-quantities input { min-height: 0; }
+.project-picker .project-choices[hidden] { display: none; }
+.project-picker [role="status"]:empty { display: none; }

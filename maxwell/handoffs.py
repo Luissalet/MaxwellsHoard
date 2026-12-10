@@ -53,6 +53,20 @@ def configure() -> None:
     hub.configure("maxwell", str(service.data_dir()))
 
 
+def project_choices(query: str = "") -> dict:
+    configure()
+    response = call_tool("atlas", "atlas_projects", {"query": query, "state": "active"}, timeout_s=6)
+    if not response["ok"]:
+        return {"ok": False, "kind": response["kind"], "projects": []}
+    projects = (response.get("data") or {}).get("projects") or []
+    return {"ok": True, "projects": [
+        {"name": project["name"], "project": {"uri": f'hoard://atlas/project/{project["id"]}',
+                                               "revision": str(project["created"])},
+         "scope": {"sphere": project["sphere"]}}
+        for project in projects if project.get("id") and project.get("name") and project.get("created") is not None
+    ]}
+
+
 def digest(value: dict) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
