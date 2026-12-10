@@ -35,10 +35,10 @@ def _strip(result):
     return result
 
 
-def _save(kind: str, inp: dict, out: dict) -> str:
+def _save(kind: str, inp: dict, out: dict, *, record_id: str | None = None) -> str:
     stamp = dt.datetime.now(dt.timezone.utc)
     digest = hashlib.sha256(json.dumps(inp, sort_keys=True).encode()).hexdigest()[:8]
-    rid = f"{stamp:%Y%m%d-%H%M%S}-{kind}-{digest}-{uuid.uuid4().hex}"
+    rid = record_id or f"{stamp:%Y%m%d-%H%M%S}-{kind}-{digest}-{uuid.uuid4().hex}"
     name = (inp.get("problem") or {}).get("name") or out.get("name") or inp.get("case") or kind
     rec = {"id": rid, "kind": kind, "name": name, "created": stamp.isoformat(timespec="seconds"),
            "version": VERSION, "input": inp, "output": _strip(out)}

@@ -108,9 +108,9 @@ def profile_from_stl(data: bytes, resolution_mm: float | None = None, thin_axis:
     tris = parse_stl(data)
     if not np.isfinite(tris).all():
         raise ProblemError("STL vertices must be finite")
-    scale = {"mm": 1e-3, "m": 1.0, "in": 0.0254}.get(units)
+    scale = {"mm": 1e-3, "cm": 1e-2, "m": 1.0, "in": 0.0254}.get(units)
     if scale is None:
-        raise ProblemError("units must be mm, m or in")
+        raise ProblemError("units must be mm, cm, m or in")
     lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
     ext = hi - lo
     axes = "xyz"

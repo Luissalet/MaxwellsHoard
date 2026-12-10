@@ -4,7 +4,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import service
+from . import handoffs, service
 
 mcp = MCPServer("Maxwell's Hoard")
 
@@ -113,6 +113,21 @@ def maxwell_publish_study(record_id: str) -> dict:
         return publish_record(record_id)
     except KeyError:
         return {"ok": False, "kind": "missing"}
+
+
+@mcp.tool()
+def maxwell_from_variant(v: int, request_id: str, flow_id: str, origin: handoffs.Ref,
+                         scope: dict, project: handoffs.Ref, payload: handoffs.Variant) -> dict:
+    """Import an Atlas STL revision and save its ambient-temperature reference solve."""
+    return handoffs.receive_variant(handoffs.VariantDelivery(
+        v=v, request_id=request_id, flow_id=flow_id, origin=origin, scope=scope, project=project, payload=payload,
+    ))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def family_delivery_get(request_id: str) -> dict:
+    """Read the receipt for a family delivery received by Maxwell."""
+    return handoffs.incoming_receipt(request_id)
 
 
 try:  # the skills this app carries, for the agent that connects

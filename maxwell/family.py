@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
-from . import service
+from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
 from .saved_studies import METRICS, geometry_ref
@@ -92,3 +92,14 @@ def publish_saved_study(record_id: str):
         return publish_record(record_id)
     except KeyError:
         return JSONResponse({"ok": False, "kind": "missing"}, status_code=404)
+
+
+
+@router.post("/api/family/from-variant")
+def receive_variant(delivery: handoffs.VariantDelivery):
+    return handoffs.receive_variant(delivery)
+
+
+@router.get("/api/family/deliveries/{request_id}")
+def delivery_receipt(request_id: str):
+    return handoffs.incoming_receipt(request_id)

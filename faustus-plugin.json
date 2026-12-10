@@ -73,6 +73,9 @@
       {"uri": "hoard://maxwell/example/{id}", "path": "/?example={id}"},
       {"uri": "hoard://maxwell/reference/{id}", "path": "/?reference={id}"}
     ],
+    "handoffs": [
+      {"v": 1, "tool": "maxwell_from_variant", "accepts": ["vulcan/model"], "result_kind": "record"}
+    ],
     "isolated_instance": {
       "data_env": "MAXWELL_DATA",
       "argv": [
