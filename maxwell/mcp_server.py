@@ -10,6 +10,12 @@ mcp = MCPServer("Maxwell's Hoard")
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def maxwell_health() -> dict:
+    """Report that the solver answers, with its version. Opens no study and solves nothing."""
+    return {"ok": True, "service": "maxwell-hoard", "version": service.VERSION}
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 def maxwell_examples(example_id: str | None = None) -> dict | list:
     """List the worked commissions with family addresses or return one with its problem, variants and search setup."""
     return service.example(example_id) if example_id else service.example_list()

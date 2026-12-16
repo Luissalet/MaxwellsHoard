@@ -127,6 +127,30 @@ def get_delivery(body: ReceiptRequest):
     return handoffs.incoming_receipt(body.request_id)
 
 
+class SavedStudies(BaseModel):
+    record_id: str | None = None
+    limit: int = 50
+
+
+def read_studies(body: SavedStudies):
+    """List saved studies with family addresses, or read one with its magnitudes, conditions and source geometry."""
+    if body.record_id is None:
+        return service.records(body.limit)
+    try:
+        return service.record(body.record_id)
+    except KeyError:
+        return {"status": "invalid", "error": f"unknown record {body.record_id}"}
+
+
+class Health(BaseModel):
+    pass
+
+
+def health_status(_: Health):
+    """Report that the solver answers, with its version. Opens no study and solves nothing."""
+    return {"ok": True, "service": "maxwell-hoard", "version": service.VERSION}
+
+
 class AgentCall(BaseModel):
     tool: str = ""
     name: str = ""
@@ -136,6 +160,8 @@ class AgentCall(BaseModel):
 AGENT_TOOLS = {
     "maxwell_from_variant": (handoffs.VariantDelivery, receive_variant, False),
     "family_delivery_get": (ReceiptRequest, get_delivery, True),
+    "maxwell_records": (SavedStudies, read_studies, True),
+    "maxwell_health": (Health, health_status, True),
 }
 
 

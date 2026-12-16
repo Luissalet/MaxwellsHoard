@@ -128,6 +128,11 @@ def geometry_link(ref: dict | None, lang: str) -> str:
     return f'<p>{label} {family_link(ref, lang)}{version}</p>'
 
 
+def design_links(refs: list[dict] | None, lang: str) -> str:
+    label = "Adjunto al diseño" if lang == "es" else "Attached to design"
+    return "".join(f"<p>{label} {family_link(ref, lang)}</p>" for ref in refs or [])
+
+
 def stl_link(record_id: str, asset: dict | None, lang: str) -> str:
     if not asset:
         return ""
@@ -443,7 +448,7 @@ def comparison_results(result: dict, lang: str) -> tuple[str, str]:
         values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
         rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
     both = "".join(f'<li><strong>{label}</strong> · <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
-                   f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}</li>'
+                   f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}{design_links(run.get("designs"), lang)}</li>'
                    for label, run in zip(columns[1:3], (result["base"], result["candidate"])))
     table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
     return f'<div class="saved-table" tabindex="0">{table}</div>', f'<ul class="saved-list">{both}</ul>'

@@ -61,7 +61,14 @@ def editable_problem(record: dict) -> dict | None:
 def descriptor(record: dict) -> dict:
     return {**{key: record.get(key) for key in ("id", "kind", "name", "created")},
             "uri": record_address(record["id"]), "geometry": geometry_ref(record),
-            "geometry_asset": geometry_asset(record)}
+            "geometry_asset": geometry_asset(record), "designs": attached_designs(record["id"])}
+
+
+def attached_designs(record_id: str) -> list[dict]:
+    """The electronics records this study was attached to, as the receiving app confirmed them."""
+    from .handoffs import sent_receipts
+
+    return [receipt["result"] for receipt in sent_receipts(record_id, "enclosure")]
 
 
 def compare_saved(base_id: str, candidate_id: str) -> dict:

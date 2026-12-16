@@ -84,6 +84,11 @@ def test_send_study_persists_confirmed_destination(tmp_path, monkeypatch, action
     else:
         assert payload["model"] == model
         assert payload["study"]["revision"] == record_id
+        from maxwell.saved_studies import compare_saved
+
+        assert compare_saved(record_id, record_id)["base"]["designs"] == [destination]
+        read = {"tool": "maxwell_records", "arguments": {"record_id": record_id}}
+        assert client.post("/api/agent/call", json=read).json()["output"]["summary"]["max_temperature"] == 41
     assert destination["uri"] in client.get(f"/studies/{record_id}").text
 
 
