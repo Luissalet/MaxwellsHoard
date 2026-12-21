@@ -29,14 +29,27 @@ Los ejemplos incluyen disposiciones de ventilación para una placa con dos fuent
 
 Requiere Python 3.11 o superior.
 
-```
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/MaxwellsHoard.git
+cd MaxwellsHoard
 python -m venv .venv
-.venv\Scripts\pip install -e .[test]
-.venv\Scripts\python -m maxwell            # http://127.0.0.1:5243
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python -m maxwell   # http://127.0.0.1:5243
 ```
 
-Para instalar solo la aplicación, usa `pip install -e .` dentro del entorno virtual. El extra `test` añade las dependencias de las pruebas. Pasa `--port <puerto>` a `python -m maxwell` para cambiar el puerto local.
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/MaxwellsHoard.git
+cd MaxwellsHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m maxwell   # http://127.0.0.1:5243
+```
+
+Para las pruebas, instala `".[test]"` en el entorno virtual y ejecuta `python -m pytest`. Pasa `--port <puerto>` a `python -m maxwell` para cambiar el puerto local.
 
 Usa `MAXWELL_DATA` para cambiar el directorio de datos de la aplicación web y de las herramientas de estudio. Usa `VULCAN_URL` para importar modelos desde otra URL base (por defecto, `http://127.0.0.1:5186`).
 

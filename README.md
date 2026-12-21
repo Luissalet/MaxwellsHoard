@@ -29,14 +29,27 @@ Worked examples include vent layouts for a board with two heat sources and an 85
 
 Requires Python 3.11 or later.
 
-```
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/MaxwellsHoard.git
+cd MaxwellsHoard
 python -m venv .venv
-.venv\Scripts\pip install -e .[test]
-.venv\Scripts\python -m maxwell            # http://127.0.0.1:5243
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python -m maxwell   # http://127.0.0.1:5243
 ```
 
-For app-only installation, use `pip install -e .` in the virtual environment. The `test` extra adds the test dependencies. Pass `--port <port>` to `python -m maxwell` to change the loopback port.
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/MaxwellsHoard.git
+cd MaxwellsHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m maxwell   # http://127.0.0.1:5243
+```
+
+For the tests, install `".[test]"` in the virtual environment and run `python -m pytest`. Pass `--port <port>` to `python -m maxwell` to change the loopback port.
 
 Set `MAXWELL_DATA` to change the data directory used by the web app and the study tools. Set `VULCAN_URL` to point model imports at another base URL (default `http://127.0.0.1:5186`).
 
