@@ -25,10 +25,6 @@ Maxwell registra la definición del problema y las hipótesis con cada cálculo 
 
 Los ejemplos incluyen disposiciones de ventilación para una placa con dos fuentes de calor y un límite de 85 °C (la ventilación de la derecha falla), y un soporte comparado en acero y aluminio con tres espesores. La búsqueda del soporte descarta el finalista más ligero en las comprobaciones reservadas, que incluyen un 25 % más de carga.
 
-## La página
-
-A la izquierda, los estudios guardados; en el centro, la pieza con su mapa; a la derecha, sus medidas, material, zonas, bordes y límites. Cada cambio se calcula al momento sin guardarlo. **Guardar el cálculo** lo conserva como estudio. Al elegir una zona en la lista o en el dibujo se marca en los dos sitios. En **Variantes** se prueban varios valores de una medida, un material o una carga, y se busca el mejor diseño entre dos límites. El problema entero sigue disponible como JSON.
-
 ## Preguntas desde otras apps
 
 - **¿Aguanta el calor?** Con una pieza STL y los vatios que disipa, calcula su temperatura en aire quieto y dice hasta cuántos vatios llega (`maxwell_stands_heat`).

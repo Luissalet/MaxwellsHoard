@@ -25,10 +25,6 @@ Maxwell records the problem definition and assumptions with each saved calculati
 
 Worked examples include vent layouts for a board with two heat sources and an 85 °C maximum temperature requirement (the right-hand vent fails), and a bracket compared in steel and aluminium at three thicknesses. The bracket search rejects its lightest finalist in the held-out checks, which include a 25 % heavier load.
 
-## The page
-
-Saved studies on the left, the part with its map in the middle, and its sizes, material, areas, edges and limits on the right. Every change is solved at once without saving it. **Save this calculation** keeps it as a study. Picking an area in the list or in the drawing marks it in both. **Variants** tries several values of a size, a material or a load, and finds the best design between two bounds. The whole problem is still there as JSON.
-
 ## Questions from other apps
 
 - **Does it stand the heat?** With an STL and the watts it gives off, it works out the temperature in still air and how many watts it stands (`maxwell_stands_heat`).
