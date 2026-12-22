@@ -61,7 +61,7 @@ def test_related_reads_only_title_and_filters_nonlocal_targets(client, tmp_path,
         }
         assert calls == [("Ventilated ceramic bracket", {
             "scope": {"sphere": "personal"}, "limit": family.fam_related.ask_size(6),
-            "granularity": "passage", "per_document": 1, "timeout_s": family.RELATED_TIMEOUT_S,
+            "granularity": "passage", "per_document": 1, "timeout_s": family.fam_related.LATE_S,
         })]
         assert client.get("/api/family/related", params={"uri": uri}).json()["cached"]
         assert len(calls) == 1

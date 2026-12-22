@@ -125,6 +125,8 @@ def test_family_navigation_and_related_states(chromium, workbench, width, locale
         item.focus()
         item.press("Enter")
         page.wait_for_function("!document.querySelector('hoard-related').shadowRoot.querySelector('[aria-busy=true]')")
+        # where to come back to, and that the person is at this computer
+        assert opens[1].pop("origin")["uri"] == "hoard://maxwell/record/bracket" and opens[1].pop("mode") == "window"
         assert opens == [
             {"uri": ["hoard://sample/document/related"], "locator": ["section:test"]},
             {"uri": "hoard://sample/document/related", "start": False, "locator": "section:test"},
