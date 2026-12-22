@@ -28,6 +28,7 @@ app.include_router(family.router)
 fam_open.install_fastapi(app)
 family_materials.install(app)
 fam_known.install_fastapi(app, scope=fam_related.DEFAULT_SCOPE, ask=family.known_about, write_note=family.note_about)
+family.hub.configure("maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")))  # the page reaches the Hub with this token from its first request
 fam_gestures.install_fastapi(app, root=STATIC.parent)
 install_copilot(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")), app_name="Maxwell's Hoard")
 
