@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError, create_model
 
 from . import handoffs, service
-from .hoard_link import fam_know, fam_open, fam_related, family as hub
+from .hoard_link import fam_know, fam_known, fam_open, fam_related, family as hub
 from .hoard_link.related_element import RELATED_JS
 from .localization import request_language
 from .model import ProblemError
@@ -27,6 +27,25 @@ def related_title(record: dict) -> str | None:
     if record.get("private") or not isinstance(title, str):
         return None
     return title if len(fam_related.distinctive_terms(title)) >= 2 else None
+
+
+def _private(uri: str) -> bool:
+    parsed = fam_open.parse(uri or "")
+    if not parsed or parsed["app"] != "maxwell" or parsed["kind"] != "record":
+        return False
+    try:
+        return bool(service.record(parsed["id"]).get("private"))
+    except (KeyError, OSError, ValueError):
+        return True
+
+
+def known_about(**asked) -> dict:
+    """What the memory already knows about a study; a private one is not asked about."""
+    return {"ok": False, "reason": "declined"} if _private(asked.get("uri", "")) else fam_known.known(**asked)
+
+
+def note_about(uri: str, text: str, **about) -> dict:
+    return {"ok": False, "reason": "declined"} if _private(uri) else fam_known.note(uri, text, **about)
 
 
 def _local_http(url: str | None) -> bool:

@@ -180,6 +180,7 @@ const translations = new Map(Object.entries({
   "Board in enclosure: two heat sources, vent position": "Placa en una caja con dos fuentes de calor",
   "Equipment bracket: material and thickness": "Soporte de un equipo",
   "Refinement study": "Comprobar la malla",
+  "Compare variants": "Comparar variantes",
 }));
 const t = (message) => (spanish && translations.get(message)) || message;
 function localize(root) {
@@ -311,7 +312,7 @@ async function pickExample(id, linked = false) {
     copyAddresses.example = ex.uri;
     $('#example-actions').hidden = false;
     $('#example-message').hidden = true;
-    if (linked) { $('#new-problem').open = true; arrive($('#commission'), t(ex.title)); }
+    if (linked) arrive($('#commission'), t(ex.title));
   } catch (error) {
     if (request === exampleRequest) showExampleError(error.status === 404);
   }

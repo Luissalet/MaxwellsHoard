@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import family, family_materials, pictures, service
-from .hoard_link import fam_gestures, fam_open
+from .hoard_link import fam_gestures, fam_known, fam_open, fam_related
 from .hoard_link.copilot import install_copilot
 from .saved_studies import (
     ElasticCase, PowerSweep, SavedRefinement, ThermalCase, editable_problem, refine_saved_solve, replay_solve,
@@ -27,6 +27,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.include_router(family.router)
 fam_open.install_fastapi(app)
 family_materials.install(app)
+fam_known.install_fastapi(app, scope=fam_related.DEFAULT_SCOPE, ask=family.known_about, write_note=family.note_about)
 fam_gestures.install_fastapi(app, root=STATIC.parent)
 install_copilot(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")), app_name="Maxwell's Hoard")
 

@@ -22,6 +22,7 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pane { display: none; } .pane.on { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .map-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px 0; min-height: 40px; } .map-bar select { width: auto; }
+#example-message { padding: 10px 14px; }
 #verdict { display: flex; align-items: baseline; gap: 10px; } #verdict b { font-size: 19px; font-weight: 600; } #replay-result { padding: 8px 14px 0; }
 .check { display: flex; align-items: center; gap: 8px; }
 canvas { width: 100%; display: block; }

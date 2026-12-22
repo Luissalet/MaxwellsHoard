@@ -24,7 +24,7 @@
   </header>
   <aside class="h-lateral h-panel" aria-label="Saved studies">
     <details class="hang" id="new-problem"><summary class="key">New</summary>
-      <div class="h-suelto new-problem" id="commission" tabindex="-1">
+      <div class="h-suelto new-problem">
         <button type="button" class="h-fila" data-blank="thermal"><span class="h-crece">A part that heats up</span></button>
         <button type="button" class="h-fila" data-blank="elastic"><span class="h-crece">A part that holds weight</span></button>
         <hr>
@@ -32,7 +32,6 @@
         <select id="example" hidden aria-label="Worked example"></select>
         <div id="examples"></div>
         <div class="row" id="example-actions" hidden><a class="h-btn h-btn-0 h-btn-s" id="example-open">Open example</a><button type="button" class="h-btn h-btn-0 h-btn-s" data-copy="example">Copy address</button></div>
-        <p class="bad" id="example-message" role="status" hidden></p>
         <hr>
         <h3>Import a part</h3>
         <label class="h-dato"><span>STL</span><input id="stl-file" type="file" accept=".stl" aria-label="STL"></label>
@@ -45,7 +44,7 @@
     <div id="records-side" class="list"></div>
   </aside>
   <main class="h-centro">
-    <div class="h-herr">
+    <div class="h-herr" id="commission" tabindex="-1">
       <input id="part-name" aria-label="Part name" placeholder="Part name">
       <p id="saved-as"></p>
       <button class="h-btn h-btn-0" id="btn-check" data-work>Check</button>
@@ -60,6 +59,7 @@
       <button data-pane="records" id="tab-records" role="tab" aria-controls="pane-records">Records</button>
     </div>
     <div class="h-rueda" id="stage">
+      <p class="bad" id="example-message" role="status" hidden></p>
       <div id="questions"></div>
       <div id="import-report"></div>
       <div class="pane" id="pane-result" role="tabpanel" aria-labelledby="tab-result">

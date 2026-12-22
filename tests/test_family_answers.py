@@ -96,3 +96,14 @@ def test_the_picture_puts_each_value_in_its_place():
     assert size == (40, 24)
     assert raw[-1, 0, :3].sum() < 60 and raw[-1, -1, :3].sum() > 600
     assert raw[2, -2, 3] == 0 and raw[-2, -2, 3] == 255
+
+
+def test_the_memory_is_not_asked_about_a_private_study(tmp_path, monkeypatch):
+    from maxwell import family
+    problem = {**examples.get("bracket")["problem"], "private": True}
+    record = client.post("/api/solve", json={"problem": problem}).json()["record_id"]
+    asked = []
+    monkeypatch.setattr(family.fam_known, "known", lambda **body: asked.append(body) or {"ok": True, "items": []})
+    ask = lambda uri: client.post("/api/family/known", json={"uri": uri, "title": "Study"}).json()
+    assert ask(service.item_uri("record", record)) == {"ok": False, "reason": "declined"} and not asked
+    assert ask("hoard://maxwell/example/bracket")["ok"] and len(asked) == 1
