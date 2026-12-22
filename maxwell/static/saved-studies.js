@@ -103,7 +103,7 @@ function showDelivery(answer) {
     link.textContent = result.uri + locator;
     const revision = document.createElement('code');
     revision.textContent = result.revision;
-    item.append(link, ' · ', revision);
+    item.append(link, ', ', revision);
     list.append(item);
   }
   deliveries.hidden = false;

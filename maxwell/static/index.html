@@ -463,7 +463,7 @@ function showResult(res) {
   add('mesh', `${res.mesh.elements} T6 · ${res.mesh.unknowns} unknowns`);
   $('#stats').innerHTML = cards.join('');
   $('#reqs').innerHTML = res.requirements.length ? reqTable(res.requirements) + `<p>Verdict: <span class="${res.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(res.verdict))}</span></p>` : '<p class="muted">No requirements stated.</p>';
-  $('#probes').innerHTML = res.probes.length ? `<table><tr><th>probe</th><th>x, y</th><th>values</th></tr>${res.probes.map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.x)}, ${fmt(p.y)}</td><td>${p.error ? esc(p.error) : Object.entries(p).filter(([k]) => !['id', 'x', 'y'].includes(k)).map(([k, v]) => `${esc(k)} ${fmt(v)}`).join(' · ')}</td></tr>`).join('')}</table>` : '<p class="muted">No probes.</p>';
+  $('#probes').innerHTML = res.probes.length ? `<table><tr><th>probe</th><th>x, y</th><th>values</th></tr>${res.probes.map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.x)}, ${fmt(p.y)}</td><td>${p.error ? esc(p.error) : Object.entries(p).filter(([k]) => !['id', 'x', 'y'].includes(k)).map(([k, v]) => `${esc(k)} ${fmt(v)}`).join(', ')}</td></tr>`).join('')}</table>` : '<p class="muted">No probes.</p>';
   $('#assumptions').innerHTML = res.assumptions.map((a) => `<li>${readOnlyText(a)}</li>`).join('') + (res.record_id ? `<li>${t('Saved as record')} <a href="${recordHref(res.record_id)}"><code>${esc(res.record_id)}</code></a></li>` : '');
   tab('result'); requestAnimationFrame(draw);
 }
@@ -635,7 +635,7 @@ function renderRecord(record) {
   copyAddresses.record = record.uri;
   const summary = Object.entries(out.summary || {}).filter(([, value]) => typeof value === 'number');
   const notes = out.assumptions?.length ? out.assumptions : (out.note ? [out.note] : []);
-  $('#record-body').innerHTML = `<p class="muted">${facts.map(([key, value]) => `${t(key)}: ${esc(t(value))}`).join(' · ')}</p>
+  $('#record-body').innerHTML = `<p class="muted">${facts.map(([key, value]) => `${t(key)}: ${esc(t(value))}`).join(', ')}</p>
     ${record.input?.problem ? `<p class="muted">${t('Its problem is loaded in the editor.')}</p>` : ''}
     ${summary.length ? `<h2>${t('Summary')}</h2><dl>${summary.map(([key, value]) => `<dt>${esc(t(key.replaceAll('_', ' ')))}</dt><dd>${fmt(value, unitOf(key))}</dd>`).join('')}</dl>` : ''}
     ${notes.length ? `<h2>${t('Assumptions')}</h2><ul class="notes">${notes.map((note) => `<li>${readOnlyText(note)}</li>`).join('')}</ul>` : ''}`;
