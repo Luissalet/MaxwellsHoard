@@ -123,7 +123,7 @@ Los registros, ejemplos y referencias analíticas se abren por su dirección de 
 
 La importación admite el ID o la dirección de familia de un modelo. El perfil conserva la referencia y la revisión de la geometría. Si la variante llegó como un archivo revisado desde un proyecto, la ficha permite descargar los bytes de ese STL. El proyecto y el ámbito se mantienen al modificar el problema y guardar otro cálculo, de modo que se pueden enviar sus medidas desde la nueva ficha. Al recibir una revisión STL de un proyecto, Maxwell guarda un cálculo térmico base con la temperatura ambiente indicada en los bordes exteriores y sin fuentes aplicadas de calor.
 
-MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo.
+MCP (stdio, `python -m maxwell.mcp_server`) expone las herramientas de Maxwell de forma independiente de la aplicación web. El descubrimiento de herramientas solo devuelve el catálogo. Una llamada va a la app si está abierta y se contesta ahí mismo si está cerrada; lo que hace un agente queda en el historial de la app en los dos casos.
 
 | Grupo | Herramientas |
 | --- | --- |

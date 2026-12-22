@@ -7,12 +7,12 @@ from typing import get_type_hints
 import httpx
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError, create_model
 
 from . import handoffs, service
-from .hoard_link import fam_know, fam_known, fam_open, fam_related, family as hub
+from .hoard_link import agent_journal, fam_know, fam_known, fam_open, fam_related, fam_undo, family as hub
 from .hoard_link.related_element import RELATED_JS
 from .localization import request_language
 from .model import ProblemError
@@ -220,17 +220,32 @@ def agent_tools():
     ]}
 
 
+@lru_cache(maxsize=4)
+def history(folder) -> fam_undo.Changes:
+    """What agents did in this app: who, in which conversation and with what."""
+    return fam_undo.Changes(folder, app="maxwell")
+
+
+@router.get("/api/agent/changes")
+def agent_changes(request: Request):
+    return JSONResponse(*fam_undo.serve(history(service.data_dir()), "GET", "/api/agent/changes", request.url.query))
+
+
 @router.post("/api/agent/call")
-def agent_call(call: AgentCall):
-    target = tool_table().get(call.tool or call.name)
+def agent_call(call: AgentCall, request: Request):
+    name = call.tool or call.name
+    target = tool_table().get(name)
     if target is None:
         raise HTTPException(404, "Unknown tool")
-    schema, handler, _ = target
+    schema, handler, read_only = target
     try:
         arguments = schema.model_validate(call.arguments)
     except ValidationError:
         raise HTTPException(422, "Invalid tool arguments") from None
-    return handler(arguments)
+    if read_only:
+        return handler(arguments)
+    agent, session = (agent_journal.clean_identity(request.headers.get(header)) for header in ("x-agent-id", "x-agent-session"))
+    return history(service.data_dir()).around(name, call.arguments, lambda: handler(arguments), agent=agent, session=session)
 
 
 @router.get("/api/studies/projects")

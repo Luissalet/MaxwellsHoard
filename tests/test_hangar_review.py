@@ -112,7 +112,8 @@ async def test_missing_strength_and_duplicate_mesh_levels_through_real_mcp(tmp_p
             await session.initialize()
             expected = await mcp.list_tools()
             actual = (await session.list_tools()).tools
-            assert sorted(actual, key=lambda t: t.name) == sorted(expected, key=lambda t: t.name)
+            named = {t.name: t for t in actual}      # the ones of the app's route, with the same arguments
+            assert all(set(named[t.name].input_schema.get("properties", {})) == set(t.input_schema.get("properties", {})) for t in expected)
             assert not root.exists()
             p = mixed_strength()
             p["requirements"] = [{"quantity":"safety_factor","min":2}]

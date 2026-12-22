@@ -123,7 +123,7 @@ A record, example or analytical reference can be opened by its family address. C
 
 Import accepts a model ID or family address. The profile keeps the geometry reference and its revision. If a variant came from a project file revision, the study can retrieve the exact STL bytes. The project and scope carry over when editing the problem and saving another solve, so its measurements can be sent from the new record. An incoming project STL revision creates a saved thermal baseline with the supplied ambient temperature fixed on the outer edges and no applied heat sources.
 
-MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently of the web application. Tool discovery only returns the catalogue.
+MCP (stdio, `python -m maxwell.mcp_server`) exposes Maxwell tools independently of the web application. Tool discovery only returns the catalogue. A call goes to the app when it is open and is answered in place when it is closed; what an agent does is in the history of the app either way.
 
 | Group | Tools |
 | --- | --- |

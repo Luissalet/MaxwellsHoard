@@ -286,5 +286,26 @@ except Exception:  # noqa: BLE001 - the bridge works without them
     pass
 
 
+def application():
+    """The app's own routes by themselves, for the calls that arrive while it is closed. Making them writes nothing."""
+    from fastapi import FastAPI
+
+    from maxwell.family import router
+    app = FastAPI()
+    app.include_router(router)
+    return app
+
+
+def main() -> None:
+    """Serve over stdio through the app's own route: in the running app when it is open, here when it is closed. Either way what
+    an agent does is in the history of the app."""
+    import os
+    from pathlib import Path
+
+    from maxwell.hoard_link.bridge import CatalogBridge
+    CatalogBridge(app="maxwell", service="maxwell-hoard", package="maxwell", default_port=5243, title="Maxwell's Hoard", root=__file__,
+                  token_file=Path(os.environ.get("MAXWELL_DATA") or Path(__file__).resolve().parents[1] / "data") / "mcp-token", default_timeout=3600, local=application).run_bridge()
+
+
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    main()
