@@ -4,7 +4,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import handoffs, saved_studies, service
+from . import asks, handoffs, saved_studies, service
 
 mcp = MCPServer("Maxwell's Hoard")
 
@@ -41,6 +41,23 @@ def maxwell_solve(problem: dict, refine: float = 1.0) -> dict:
     requirement needs yield strength for every material; zero convection does not anchor temperature. Saved as a record."""
     res = service.solve(problem, refine, field=False)
     return res
+
+
+@mcp.tool()
+def maxwell_stands_heat(path: str, power_w: float, material: str = "petg", ambient_c: float = 25.0, limit_c: float | None = None,
+                        title: str = "", about: str | None = None) -> dict:
+    """Does this part stand the heat? path: an STL of constant thickness in millimetres. Spreads power_w over the part, cools it with still
+    air on both faces and compares its peak temperature with limit_c (by default, where the material stops being usable).
+    Returns answer {verdict yes|partly|no|unknown, text {es, en}, facts} and saves the study."""
+    return asks.stands_heat(path, power_w, material, ambient_c, limit_c, title, about)
+
+
+@mcp.tool()
+def maxwell_holds_weight(path: str, load_kg: float, material: str = "petg", held: str = "left", title: str = "", about: str | None = None) -> dict:
+    """Does this part hold the weight? path: an STL of constant thickness in millimetres. Clamps one side of the profile
+    (held: left, right, top or bottom), hangs load_kg from the opposite one in the plane of the plate and asks for a safety factor of 2.
+    Returns answer {verdict yes|partly|no|unknown, text {es, en}, facts} and saves the study."""
+    return asks.holds_weight(path, load_kg, material, held, title, about)
 
 
 @mcp.tool()

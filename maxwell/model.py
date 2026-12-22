@@ -23,6 +23,10 @@ MATERIALS: dict[str, dict] = {
                   "yield": None},
     "abs": {"label": "ABS plastic", "E": 2.3e9, "nu": 0.35, "density": 1050.0,
             "k": 0.17, "yield": 40e6},
+    "pla": {"label": "PLA plastic", "E": 3.5e9, "nu": 0.36, "density": 1240.0,
+            "k": 0.13, "yield": 50e6},
+    "petg": {"label": "PETG plastic", "E": 2.1e9, "nu": 0.38, "density": 1270.0,
+             "k": 0.20, "yield": 45e6},
 }
 
 PHYSICS = ("thermal", "elastic")

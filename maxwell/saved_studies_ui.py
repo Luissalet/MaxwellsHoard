@@ -25,16 +25,18 @@ def language(request: Request) -> str:
 
 def page(lang: str, title: str, content: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(f"""<!doctype html>
-<html lang="{lang}">
+<html lang="{lang}" data-hoard-app="maxwell">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(title)} · Maxwell's Hoard</title>
+<title>{escape(title)}, Maxwell</title>
+<link rel="icon" href="/static/app-icon.png">
 <link rel="stylesheet" href="/static/hoard-theme.css">
+<link rel="stylesheet" href="/static/plain.css">
 <link rel="stylesheet" href="/static/saved-studies.css">
 <script src="/static/saved-studies.js" defer></script>
 <script src="/static/study-related.js" defer></script>
-<body class="maxwell-saved">
-<header><a href="/">Maxwell's Hoard</a><a href="/studies">{"Estudios guardados" if lang == "es" else "Saved studies"}</a></header>
+<body class="h maxwell-saved">
+<header class="h-barra h-arriba"><i class="h-canal"></i><a href="/"><b>Maxwell</b></a><a href="/studies">{"Estudios guardados" if lang == "es" else "Saved studies"}</a></header>
 <main><h1>{escape(title)}</h1>{content}</main>
 </body></html>""", status, headers={"Content-Language": lang, "Vary": "Accept-Language", "Cache-Control": "no-store"})
 
@@ -44,8 +46,8 @@ def study_url(record_id: str) -> str:
 
 
 def links(rows: list[dict]) -> str:
-    return "".join(f'<li><a href="{study_url(row["id"])}">{escape(str(row["name"] or row["kind"]))}</a>'
-                   f'<small>{escape(str(row["created"] or ""))}</small></li>' for row in rows)
+    return "".join(f'<li data-hoard-thing="{escape(record_address(row["id"]))}" data-hoard-type="document" data-hoard-title="{escape(str(row["name"] or row["kind"]))}" tabindex="0"><a href="{study_url(row["id"])}">{escape(str(row["name"] or row["kind"]))}</a>'
+                   f'<small>{escape(str(row["created"] or ""))[:16].replace("T", " ")}</small></li>' for row in rows)
 
 
 def options(rows: list[dict], selected: str, compatible: set[str] | None = None) -> str:
@@ -55,7 +57,7 @@ def options(rows: list[dict], selected: str, compatible: set[str] | None = None)
         checked = " selected" if record_id == selected else ""
         hidden = " hidden disabled" if compatible is not None and record_id not in compatible else ""
         physics = escape(row.get("physics") or "")
-        label = f'{row["name"] or row["kind"]} · {row["created"] or ""}'
+        label = f'{row["name"] or row["kind"]}, {str(row["created"] or "")[:16].replace("T", " ")}'
         fields.append(f'<option value="{escape(record_id)}" data-physics="{physics}"{checked}{hidden}>{escape(label)}</option>')
     return "".join(fields)
 
@@ -124,7 +126,7 @@ def geometry_link(ref: dict | None, lang: str) -> str:
         return ""
     label = "Modelo de origen" if lang == "es" else "Source model"
     revision = "Revisión" if lang == "es" else "Revision"
-    version = f' · {revision} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
+    version = f', {revision.lower()} <code>{escape(ref["revision"])}</code>' if ref.get("revision") else ""
     return f'<p>{label} {family_link(ref, lang)}{version}</p>'
 
 
@@ -139,7 +141,7 @@ def stl_link(record_id: str, asset: dict | None, lang: str) -> str:
     label = "Descargar STL de esta revisión" if lang == "es" else "Download STL for this revision"
     revision = escape(asset["file"]["revision"])
     return (f'<p><a href="/api/records/{quote(record_id, safe="")}/geometry.stl" data-stl>{label}</a>'
-            f' · <code>{revision}</code></p>')
+            f' <code>{revision}</code></p>')
 
 
 def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = None) -> str:
@@ -170,7 +172,7 @@ def send_form(record: dict, encoded: str, lang: str, candidate: dict | None = No
     options = "".join(f'<option value="{value}" {"selected" if value == sphere else ""}>{label}</option>'
                       for value, label in choices)
     targets = "".join(f'<li data-delivery="{escape(receipt["request_id"])}">{family_link(receipt["result"], lang)}'
-                      f' · <code>{escape(receipt["result"]["revision"])}</code></li>'
+                      f' <code>{escape(receipt["result"]["revision"])}</code></li>'
                       for receipt in handoffs.sent_receipts(record["id"], action))
     is_solve = record.get("kind") == "solve"
     report_label = "Guardar informe en el proyecto" if spanish else "Save report to project"
@@ -301,7 +303,7 @@ def power_sweep_summary(record: dict, lang: str) -> str:
         rows.append(f'<tr><th scope="row">{number(power)} W</th><td>{temperature}</td><td>{escape(label)}</td></tr>')
     headings = "".join(f'<th scope="col">{label}</th>' for label in columns)
     return f"""<section><h2>{title}</h2><p><a href="{study_url(sweep["base_id"])}">{origin}</a></p>
-<div class="saved-table" tabindex="0"><table><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>"""
+<div class="saved-table" tabindex="0"><table class="h-tabla"><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>"""
 
 
 def elastic_case_form(record: dict, encoded: str, lang: str) -> str:
@@ -401,13 +403,20 @@ def refinement_summary(record: dict, lang: str) -> str:
     summary_head = "".join(f'<th scope="col">{label}</th>' for label in columns)
     level_head = "".join(f'<th scope="col">{escape(label)}</th>' for label in (*levels, *(label for _, label, _ in quantities)))
     return f"""<section><h2>{title}</h2>{back}
-<div class="saved-table" tabindex="0"><table><thead><tr>{summary_head}</tr></thead><tbody>{"".join(summary_rows)}</tbody></table></div>
+<div class="saved-table" tabindex="0"><table class="h-tabla"><thead><tr>{summary_head}</tr></thead><tbody>{"".join(summary_rows)}</tbody></table></div>
 <h3>{measurements}</h3><p><a href="{csv_url}">{download}</a></p>
-<div class="saved-table" tabindex="0"><table><thead><tr>{level_head}</tr></thead><tbody>{"".join(level_rows)}</tbody></table></div></section>"""
+<div class="saved-table" tabindex="0"><table class="h-tabla"><thead><tr>{level_head}</tr></thead><tbody>{"".join(level_rows)}</tbody></table></div></section>"""
 
 
 def number(value: float) -> str:
     return f"{value:.8g}"
+
+
+def measure(value: float, unit: str, lang: str) -> str:
+    """A magnitude as it is read on a drawing: millimetres, megapascals, four figures."""
+    scale, unit = {"m": (1000, "mm"), "Pa": (1e-6, "MPa")}.get(unit, (1, unit))
+    text = f"{value * scale:.4g}"
+    return f"{text.replace('.', ',') if lang == 'es' else text} {unit}".strip()
 
 
 def comparison_inputs(result: dict, lang: str) -> str:
@@ -429,7 +438,7 @@ def comparison_inputs(result: dict, lang: str) -> str:
         rows.append(f'<tr>{field}{"".join(values)}</tr>')
     return f"""<details class="compare-controls input-changes">
 <summary>{title} ({len(rows)})</summary>
-<div class="saved-table" tabindex="0"><table><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
+<div class="saved-table" tabindex="0"><table class="h-tabla"><thead><tr>{headings}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>
 </details>"""
 
 
@@ -444,13 +453,12 @@ def comparison_results(result: dict, lang: str) -> tuple[str, str]:
     rows = []
     for metric in result["metrics"]:
         label = escape(metric["labels"][lang])
-        unit = escape(metric["unit"])
-        values = "".join(f'<td>{number(metric[key])} {unit}</td>' for key in ("base", "candidate", "delta"))
+        values = "".join(f'<td>{escape(measure(metric[key], metric["unit"], lang))}</td>' for key in ("base", "candidate", "delta"))
         rows.append(f'<tr><th scope="row">{label}</th>{values}</tr>')
-    both = "".join(f'<li><strong>{label}</strong> · <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
+    both = "".join(f'<li><strong>{label}</strong> <a href="{study_url(run["id"])}">{escape(run["name"])}</a>'
                    f'{geometry_link(run["geometry"], lang)}{stl_link(run["id"], run["geometry_asset"], lang)}{design_links(run.get("designs"), lang)}</li>'
                    for label, run in zip(columns[1:3], (result["base"], result["candidate"])))
-    table = f'<table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+    table = f'<table class="h-tabla"><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
     return f'<div class="saved-table" tabindex="0">{table}</div>', f'<ul class="saved-list">{both}</ul>'
 
 
@@ -547,7 +555,7 @@ def install_saved_studies(app: FastAPI) -> None:
         summary = output.get("summary") or {}
         for quantity, unit, english, spanish in METRICS.get(output.get("physics"), ()):
             if (value := summary.get(quantity)) is not None:
-                metrics.append(f'<dt>{spanish if lang == "es" else english}</dt><dd>{number(value)} {unit}</dd>')
+                metrics.append(f'<dt>{spanish if lang == "es" else english}</dt><dd>{measure(value, unit, lang)}</dd>')
         address = escape(record_address(record_id))
         encoded = quote(record_id, safe="")
         editor = "Abrir entrada en el editor" if lang == "es" else "Open input in editor"
@@ -565,7 +573,7 @@ def install_saved_studies(app: FastAPI) -> None:
         publish_button = (f'<button type="button" id="publish-study" data-endpoint="/api/studies/{encoded}/publish">{publish}</button>'
                           if not privacy else "")
         replay_label = "Ver mapa recalculado" if lang == "es" else "View recomputed field"
-        replay = (f'<a class="hoard-btn" href="/?{urlencode({"record": record_id, "view": "field"})}">{replay_label}</a>'
+        replay = (f'<a class="h-btn" href="/?{urlencode({"record": record_id, "view": "field"})}">{replay_label}</a>'
                   if record.get("kind") == "solve" and (record.get("input") or {}).get("problem") else "")
         compare_label = "Comparar este cálculo" if lang == "es" else "Compare this solve"
         compare = (f'<a href="/studies?base={encoded}#compare-form">{compare_label}</a>'

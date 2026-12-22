@@ -11,8 +11,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import family, service
-from .hoard_link import fam_open
+from . import family, family_materials, pictures, service
+from .hoard_link import fam_gestures, fam_open
 from .hoard_link.copilot import install_copilot
 from .saved_studies import (
     ElasticCase, PowerSweep, SavedRefinement, ThermalCase, editable_problem, refine_saved_solve, replay_solve,
@@ -26,6 +26,8 @@ app = FastAPI(title="Maxwell's Hoard", version=service.VERSION)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.include_router(family.router)
 fam_open.install_fastapi(app)
+family_materials.install(app)
+fam_gestures.install_fastapi(app, root=STATIC.parent)
 install_copilot(app, "maxwell", os.environ.get("MAXWELL_DATA", str(STATIC.parents[1] / "data")), app_name="Maxwell's Hoard")
 
 
@@ -42,6 +44,7 @@ class SolveIn(BaseModel):
     problem: dict[str, Any]
     refine: float = Field(1.0, gt=0, le=8)
     field: bool = True
+    save: bool = True
 
 
 class ReplayIn(BaseModel):
@@ -131,7 +134,7 @@ def check(body: dict[str, Any]):
 
 @app.post("/api/solve")
 def solve(body: SolveIn):
-    return _ok(service.solve(body.problem, body.refine, body.field))
+    return _ok(service.solve(body.problem, body.refine, body.field, body.save))
 
 
 @app.post("/api/refinement")
@@ -226,6 +229,17 @@ def saved_variant(record_id: str, body: VariantSolveIn):
         return _ok(service._guard(lambda: solve_study_variant(record_id, body.variant_id)))
     except KeyError:
         raise HTTPException(404, "unknown record") from None
+
+
+@app.get("/api/records/{record_id}/field.png")
+def record_picture(record_id: str):
+    try:
+        picture = pictures.record_png(record_id)
+    except (KeyError, service.ProblemError):
+        picture = None
+    if picture is None:
+        raise HTTPException(404, "This study has no field map.")
+    return Response(picture, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/api/records/{record_id}")

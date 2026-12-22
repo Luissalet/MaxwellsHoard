@@ -25,6 +25,19 @@ Maxwell records the problem definition and assumptions with each saved calculati
 
 Worked examples include vent layouts for a board with two heat sources and an 85 °C maximum temperature requirement (the right-hand vent fails), and a bracket compared in steel and aluminium at three thicknesses. The bracket search rejects its lightest finalist in the held-out checks, which include a 25 % heavier load.
 
+## The page
+
+Saved studies on the left, the part with its map in the middle, and its sizes, material, areas, edges and limits on the right. Every change is solved at once without saving it. **Save this calculation** keeps it as a study. Picking an area in the list or in the drawing marks it in both. **Variants** tries several values of a size, a material or a load, and finds the best design between two bounds. The whole problem is still there as JSON.
+
+## Questions from other apps
+
+- **Does it stand the heat?** With an STL and the watts it gives off, it works out the temperature in still air and how many watts it stands (`maxwell_stands_heat`).
+- **Does it hold the weight?** With an STL and the kilos, it fixes one side, hangs the weight from the opposite one, and says how much it bends and how much it holds with a margin of 2 (`maxwell_holds_weight`).
+
+Both are for parts of constant thickness; for other shapes they answer that it cannot be said. Plastic is taken as solid. The limit of each material is a first figure that can be changed in the question. Each answer is kept as a study linked to its part.
+
+Press Space on a study to see it with its colour map. Studies come out as a Markdown report, a PNG image, JSON or CSV.
+
 ## Run
 
 Requires Python 3.11 or later.
@@ -63,7 +76,8 @@ The web workbench uses the browser language for its Spanish and English controls
 | GET | `/api/materials` | nominal material library |
 | GET | `/api/examples`, `/api/examples/{id}` | worked commissions |
 | POST | `/api/check` | Validate a raw problem or `{problem}` with a coarse solve that is never saved |
-| POST | `/api/solve` | `{problem, refine, field}` |
+| POST | `/api/solve` | `{problem, refine, field, save}`; `save: false` stores no study |
+| GET | `/api/records/{id}/field.png` | colour map of a saved solve |
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
 | POST | `/api/search` | `{problem, parameters, objective}` with optional `holdout`, `search_refine`, `check_refine`, `finalists` and `tradeoff` |

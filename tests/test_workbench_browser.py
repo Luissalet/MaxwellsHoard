@@ -1,4 +1,4 @@
-﻿"""Run the actual workbench against synthetic data in headless Chromium."""
+"""Run the actual workbench against synthetic data in headless Chromium."""
 import json
 import os
 import socket
@@ -176,7 +176,7 @@ def test_family_navigation_and_related_states(chromium, workbench, width, locale
         page.goto(host + "/?example=bracket")
         page.locator("#commission[data-hoard-arrived]").wait_for()
         assert page.locator("#example").input_value() == "bracket"
-        assert "Equipment bracket" in json.loads(page.locator("#problem").input_value())["name"]
+        assert ("Soporte" if spanish else "Equipment bracket") in json.loads(page.locator("#problem").input_value())["name"]
         assert_no_horizontal_overflow(page)
         assert not problems, problems
 

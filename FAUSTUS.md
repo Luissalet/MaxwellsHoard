@@ -12,6 +12,8 @@ Arranque explícito con `python -m maxwell`. MCP stdio con `python -m maxwell.mc
 - Importar perfiles de espesor constante desde STL o desde un modelo de Vulcan's Hoard (API local, `VULCAN_URL`).
 - Validar todas las caras de la extrusión antes del muestreo: rechazar fondos, vaciados ciegos y paredes inclinadas aunque coincidan tres secciones. Las tolerancias geométricas declaradas admiten el redondeo de STL float32.
 - Guardar cada estudio con su entrada exacta.
+- Contestar a dos preguntas sobre un STL de grosor constante: `maxwell_stands_heat` {path, power_w, material, ambient_c, limit_c} y `maxwell_holds_weight` {path, load_kg, material, held}. Devuelven `answer` {verdict yes|partly|no|unknown, text {es, en}, facts} y guardan el estudio. Con una pieza que no es una placa contestan `unknown`.
+- Entregar un estudio como informe Markdown, mapa PNG, CSV de refinamiento o JSON (`x-family.materials`, tipo `record`).
 
 La convección de coeficiente cero no fija temperatura. Un requisito de factor de seguridad pregunta por cualquier resistencia de material que falte; sin ese requisito se pueden calcular desplazamientos, pero el factor global queda indefinido. El refinamiento exige niveles crecientes y mallas distintas. El balance térmico sin flujo informa su resolución numérica. Los registros tienen IDs únicos y publicación atómica, preservando lectores deIDs anteriores.
 
@@ -19,7 +21,7 @@ Los registros, ejemplos y referencias tienen direcciones de familia declaradas e
 
 `maxwell_compare_saved` compara cálculos de la misma física con magnitudes, unidades, diferencias, cambios de entrada y referencias de geometría. `maxwell_save_comparison` guarda ese resultado como un estudio con dirección permanente. La vista «Comparar estudios guardados» ofrece un CSV y el STL exacto cuando se conservó como archivo revisado. `maxwell_thermal_case` añade potencia a toda la placa o a una zona rectangular de un cálculo térmico guardado y crea un caso enlazado con su base. `maxwell_send_comparison` envía las dos revisiones y las diferencias como conjunto de datos y conserva el recibo. `maxwell_replay_solve` vuelve a calcular un mapa con la entrada y malla guardadas sin crear otro registro.
 
-`maxwell_from_variant` recibe un STL de un proyecto con revisión y huella, guarda un cálculo térmico base y devuelve la referencia del estudio. `family_delivery_get` recupera el recibo de una entrega recibida. La ruta HTTP común también ofrece `maxwell_records` (lista o lectura de un estudio, con sus magnitudes y la geometría de origen) y `maxwell_health`. `maxwell_compare_saved` devuelve en `designs` los diseños electrónicos a los que se adjuntó cada cálculo. Maxwell puede enviar medidas como conjunto de datos o anexar una carcasa estudiada a un diseño electrónico si el destino ofrece la operación correspondiente. Los recibos confirmados incluyen un enlace al resultado en el destino.
+`maxwell_from_variant` recibe un STL de un proyecto con revisión y huella, guarda un cálculo térmico base y devuelve la referencia del estudio. `family_delivery_get` recupera el recibo de una entrega recibida. `maxwell_compare_saved` devuelve en `designs` los diseños electrónicos a los que se adjuntó cada cálculo. Maxwell puede enviar medidas como conjunto de datos o anexar una carcasa estudiada a un diseño electrónico si el destino ofrece la operación correspondiente. Los recibos confirmados incluyen un enlace al resultado en el destino.
 
 `maxwell_solve_variant` resuelve una variante de una comparación o un finalista de diseño inverso con los cambios y la malla registrados. `maxwell_power_sweep` prueba varias potencias adicionales sobre la placa y guarda un estudio de variantes. `maxwell_elastic_case` añade una fuerza a un borde y enlaza el cálculo base. `maxwell_study_report` devuelve el informe Markdown. La acción `report` de `maxwell_send_study` lo guarda como archivo del proyecto. Si el cálculo conserva el proyecto y el ámbito de la variante recibida, se pueden omitir esos campos al enviar.
 
@@ -31,9 +33,9 @@ Los registros, ejemplos y referencias tienen direcciones de familia declaradas e
 - Identificación de parámetros desde medidas reales.
 
 ## Herramientas MCP
-Las lecturas de ejemplos, materiales, validación, comparación guardada y recálculo de un mapa están declaradas como lecturas MCP. El contrato HTTP de agente expone la recepción de variantes y la consulta de sus recibos al Hub.
+Las lecturas de ejemplos, materiales, validación, comparación guardada y recálculo de un mapa están declaradas como lecturas MCP. `POST /api/agent/call` admite las mismas herramientas que el puente stdio.
 
-`maxwell_examples`, `maxwell_materials`, `maxwell_check`, `maxwell_solve`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_refine_saved`, `maxwell_compare`, `maxwell_design_search`, `maxwell_verify_reference`, `maxwell_import_geometry`, `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_refinement_csv`, `maxwell_study_report`, `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` y `maxwell_project_choices`.
+`maxwell_examples`, `maxwell_materials`, `maxwell_check`, `maxwell_solve`, `maxwell_stands_heat`, `maxwell_holds_weight`, `maxwell_solve_variant`, `maxwell_power_sweep`, `maxwell_thermal_case`, `maxwell_elastic_case`, `maxwell_refinement`, `maxwell_refine_saved`, `maxwell_compare`, `maxwell_design_search`, `maxwell_verify_reference`, `maxwell_import_geometry`, `maxwell_records`, `maxwell_compare_saved`, `maxwell_save_comparison`, `maxwell_replay_solve`, `maxwell_refinement_csv`, `maxwell_study_report`, `maxwell_from_variant`, `family_delivery_get`, `maxwell_publish_study`, `maxwell_send_study`, `maxwell_send_comparison` y `maxwell_project_choices`.
 
 ## Skills for the agents that connect
 

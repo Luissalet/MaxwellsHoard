@@ -25,6 +25,19 @@ Maxwell registra la definición del problema y las hipótesis con cada cálculo 
 
 Los ejemplos incluyen disposiciones de ventilación para una placa con dos fuentes de calor y un límite de 85 °C (la ventilación de la derecha falla), y un soporte comparado en acero y aluminio con tres espesores. La búsqueda del soporte descarta el finalista más ligero en las comprobaciones reservadas, que incluyen un 25 % más de carga.
 
+## La página
+
+A la izquierda, los estudios guardados; en el centro, la pieza con su mapa; a la derecha, sus medidas, material, zonas, bordes y límites. Cada cambio se calcula al momento sin guardarlo. **Guardar el cálculo** lo conserva como estudio. Al elegir una zona en la lista o en el dibujo se marca en los dos sitios. En **Variantes** se prueban varios valores de una medida, un material o una carga, y se busca el mejor diseño entre dos límites. El problema entero sigue disponible como JSON.
+
+## Preguntas desde otras apps
+
+- **¿Aguanta el calor?** Con una pieza STL y los vatios que disipa, calcula su temperatura en aire quieto y dice hasta cuántos vatios llega (`maxwell_stands_heat`).
+- **¿Aguanta el peso?** Con una pieza STL y los kilos, la sujeta por un lado, cuelga el peso del opuesto y dice cuánto se dobla y cuánto soporta con un margen de 2 (`maxwell_holds_weight`).
+
+Las dos valen para piezas de grosor constante; con otras formas contestan que no se puede decir. El plástico se toma como macizo. El límite de cada material es una primera cifra que se puede cambiar en la pregunta. Cada respuesta queda guardada como estudio, enlazada con su pieza.
+
+Los estudios se ven al pulsar Espacio, con su mapa de color, y salen como informe Markdown, imagen PNG, JSON o CSV.
+
 ## Cómo ejecutarlo
 
 Requiere Python 3.11 o superior.
@@ -63,7 +76,8 @@ La interfaz utiliza el idioma del navegador para los controles en castellano e i
 | GET | `/api/materials` | biblioteca de materiales nominales |
 | GET | `/api/examples`, `/api/examples/{id}` | ejemplos resueltos |
 | POST | `/api/check` | Valida un problema directamente o dentro de `{problem}` con un cálculo en malla gruesa que no se guarda |
-| POST | `/api/solve` | `{problem, refine, field}` |
+| POST | `/api/solve` | `{problem, refine, field, save}`; con `save: false` no guarda el estudio |
+| GET | `/api/records/{id}/field.png` | mapa de color de un cálculo guardado |
 | POST | `/api/refinement` | `{problem, quantities, levels}` |
 | POST | `/api/compare` | `{problem, variants, refine}` |
 | POST | `/api/search` | `{problem, parameters, objective}` con `holdout`, `search_refine`, `check_refine`, `finalists` y `tradeoff` opcionales |

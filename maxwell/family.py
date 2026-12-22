@@ -1,12 +1,15 @@
 """Family integration for saved engineering studies."""
+from functools import lru_cache
+import inspect
 from ipaddress import ip_address
+from typing import get_type_hints
 
 import httpx
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, create_model
 
 from . import handoffs, service
 from .hoard_link import fam_know, fam_open, fam_related, family as hub
@@ -165,18 +168,42 @@ AGENT_TOOLS = {
 }
 
 
+READING = {"maxwell_examples", "maxwell_materials", "maxwell_check", "maxwell_compare_saved", "maxwell_replay_solve", "maxwell_project_choices",
+           "maxwell_study_report", "maxwell_refinement_csv"}
+
+
+@lru_cache(maxsize=1)
+def tool_table() -> dict:
+    """Every tool of the stdio server, called here by the same name: its arguments come from the function itself."""
+    from . import mcp_server
+
+    table = dict(AGENT_TOOLS)
+    for name, function in vars(mcp_server).items():
+        if not name.startswith("maxwell_") or name in table or not callable(function):
+            continue
+        hints = get_type_hints(function)
+        fields = {key: (hints[key], ... if item.default is inspect.Parameter.empty else item.default) for key, item in inspect.signature(function).parameters.items()}
+
+        def handler(body, function=function):
+            return function(**{key: getattr(body, key) for key in type(body).model_fields})
+
+        handler.__doc__ = inspect.getdoc(function)
+        table[name] = (create_model(name, **fields), handler, name in READING)
+    return table
+
+
 @router.get("/api/agent/tools")
 def agent_tools():
     return {"contract": "shared", "app": "maxwell", "tools": [
         {"name": name, "description": handler.__doc__,
          "inputSchema": schema.model_json_schema(), "annotations": {"readOnlyHint": read_only}}
-        for name, (schema, handler, read_only) in AGENT_TOOLS.items()
+        for name, (schema, handler, read_only) in tool_table().items()
     ]}
 
 
 @router.post("/api/agent/call")
 def agent_call(call: AgentCall):
-    target = AGENT_TOOLS.get(call.tool or call.name)
+    target = tool_table().get(call.tool or call.name)
     if target is None:
         raise HTTPException(404, "Unknown tool")
     schema, handler, _ = target
