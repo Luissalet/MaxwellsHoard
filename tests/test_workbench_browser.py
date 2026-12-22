@@ -122,6 +122,7 @@ def test_family_navigation_and_related_states(chromium, workbench, width, locale
         assert item.get_attribute("href") == "#"
         page.get_by_role("button", name="Relacionado (1)" if spanish else "Related (1)").click()
         assert related.evaluate("(element) => element.shadowRoot.activeElement.classList.contains('head')")
+        page.wait_for_function("window.hoardGestures?.here && window.hoardGestures?.openMode")
         item.focus()
         item.press("Enter")
         page.wait_for_function("!document.querySelector('hoard-related').shadowRoot.querySelector('[aria-busy=true]')")
@@ -193,6 +194,7 @@ def test_saved_comparison_workflow_at_mobile_width(chromium, workbench):
         page.get_by_role("link", name="Comparar estudios guardados").click()
         page.get_by_role("textbox", name="Buscar por nombre").fill("Ventilated ceramic")
         page.get_by_role("button", name="Buscar", exact=True).click()
+        page.locator(".saved-list li").first.wait_for()
         assert page.locator(".saved-list li").count() == 1
         page.locator('select[name="base"]').select_option("bracket")
         page.locator('select[name="candidate"]').select_option("bracket-long")
