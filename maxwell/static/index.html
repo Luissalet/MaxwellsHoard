@@ -395,6 +395,7 @@ async function pickExample(id, linked = false) {
     $('#search').value = JSON.stringify(ex.search || { parameters: [], objective: { quantity: 'max_temperature', sense: 'min' }, holdout: [] }, null, 2);
     $('#example-open').href = familyHref('example', id);
     copyAddresses.example = ex.uri;
+    Object.assign($('#example-actions').dataset, { hoardThing: ex.uri || 'hoard://maxwell/example/' + id, hoardType: 'document', hoardTitle: t(ex.title) });
     $('#example-actions').hidden = false;
     $('#example-message').hidden = true;
     if (linked) arrive($('#commission'), t(ex.title));
@@ -618,7 +619,7 @@ async function loadRefs(selected = null) {
       return;
     }
     pane.innerHTML = `${exact ? `<a href="/?view=references">${t('Back to references')}</a>` : `<p class="muted">${t('Problems with a closed-form answer. The solver is trusted only as far as these pass.')}</p>`}
-      ${(exact ? [exact] : refs).map((row, i) => `<article class="record-heading" tabindex="-1" aria-labelledby="ref-title-${i}">
+      ${(exact ? [exact] : refs).map((row, i) => `<article class="record-heading" tabindex="-1" aria-labelledby="ref-title-${i}" data-hoard-thing="${esc((exact && exact.uri) || 'hoard://maxwell/reference/' + row.id)}" data-hoard-type="document" data-hoard-title="${esc(t(row.name))}">
         <h2 id="ref-title-${i}">${esc(t(row.name))}</h2><div class="detail-actions">
           <button type="button" class="hoard-btn" data-ref="${esc(row.id)}">${t('Verify')}</button>
           ${exact ? `<button type="button" class="hoard-btn" data-copy="reference">${t('Copy address')}</button>` :
@@ -656,6 +657,7 @@ function renderRecord(record) {
     .filter(([, value]) => value !== undefined && value !== null);
   const title = recordTitle(record);
   $('#record-title').innerHTML = readOnlyText(title);
+  Object.assign($('#record-title').dataset, { hoardThing: record.uri || 'hoard://maxwell/record/' + record.id, hoardType: 'document', hoardTitle: title });
   $('#record-json').href = '/api/records/' + encodeURIComponent(record.id);
   $('#record-studies').href = '/studies/' + encodeURIComponent(record.id);
   $('#record-actions').hidden = false;
@@ -684,6 +686,7 @@ async function openRecord(id) {
   detail.hidden = false;
   $('#record-list').hidden = true;
   $('#record-title').textContent = t('Loading…');
+  delete $('#record-title').dataset.hoardThing;
   $('#record-body').replaceChildren();
   let title;
   try {
