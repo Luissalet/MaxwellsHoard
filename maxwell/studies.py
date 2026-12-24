@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from .fem import quantity, run
+from .localization import request_language
 from .model import ProblemError, apply_changes, validate
 
 MAX_RUNS = 80
@@ -227,7 +228,8 @@ def design_search(problem: dict, parameters: list[dict], objective: dict, holdou
     """Grid search with a cheap mesh, then re-check the best candidates on a
     finer mesh and on load cases that took no part in the search."""
     if not 1 <= len(parameters) <= 3:
-        raise ProblemError("use between one and three parameters with physical meaning")
+        raise ProblemError("usa entre uno y tres parámetros con sentido físico" if request_language.get() == "es"
+                           else "use between one and three parameters with physical meaning")
     p0 = validate(problem)
     if not p0["requirements"]:
         raise ProblemError("a design search needs requirements", ["Which limits must the design meet (for example max_displacement, max_temperature, mass)?"])

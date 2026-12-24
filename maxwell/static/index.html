@@ -184,7 +184,8 @@ const translations = new Map(Object.entries({
   'Commission': 'Encargo', 'Worked example': 'Ejemplo resuelto', 'Open example': 'Abrir ejemplo',
   'Copy address': 'Copiar dirección', 'Address copied': 'Dirección copiada', 'Could not copy the address': 'No se ha podido copiar la dirección',
   'Problem (SI units, temperatures in °C)': 'Problema (unidades SI, temperaturas en °C)',
-  'Check': 'Comprobar', 'Solve': 'Resolver', 'Refinement study': 'Estudio de refinamiento',
+  'Check': 'Comprobar', 'Compare variants': 'Comparar variantes', 'Meet every requirement:': 'Cumplen todos los requisitos:', 'none': 'ninguna', 'Recommended:': 'Recomendado:', 'no candidate survived the checks': 'ningún candidato ha superado las comprobaciones',
+  'A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.': 'Un pico que no deja de crecer es un punto singular (esquina viva, extremo de un borde empotrado), no una predicción de rotura del material.', 'Solve': 'Resolver', 'Refinement study': 'Estudio de refinamiento',
   'Geometry from Vulcan': 'Geometría de Vulcan',
   'A constant-thickness STL becomes the profile; physics, materials and conditions of the problem above are kept.':
     'Un STL de espesor constante se convierte en el perfil y conserva la física, los materiales y las condiciones del problema.',
@@ -231,7 +232,7 @@ const translations = new Map(Object.entries({
   'Wall, fixed temperature one side, convection the other': 'Pared con temperatura fija en un lado y convección en el otro',
   'Missing information': 'Faltan datos', 'Problem not valid': 'Problema no válido',
   'No requirements stated.': 'No se han indicado requisitos.', 'No probes.': 'No hay sondas.',
-  'Verdict': 'Resultado', 'Saved as record': 'Guardado como registro', 'Record': 'Registro',
+  'Verdict': 'Resultado', 'Verdict:': 'Resultado:', 'Saved as record': 'Guardado como registro', 'Record': 'Registro',
   'Mesh refinement': 'Refinamiento de malla', 'Comparison': 'Comparación', 'Import': 'Importación',
   'level': 'nivel', 'element size': 'tamaño del elemento', 'unknowns': 'incógnitas', 'status': 'estado',
   'observed order': 'orden observado', 'extrapolated': 'extrapolado', 'estimated error': 'error estimado',
@@ -413,7 +414,7 @@ function rgbOf(t) {
   return a.map((v, k) => Math.round(v + (b[k] - v) * f));
 }
 function draw() {
-  if (!current || !current.field) return;
+  if (!current || !current.field || !$('#cv').clientWidth) return;
   const F = current.field, cv = $('#cv'), key = $('#field-sel').value, vals = F.values[key];
   const dpr = window.devicePixelRatio || 1, Wpx = cv.clientWidth;
   const pad = 16, scale = (Wpx - 2 * pad) / F.width;
@@ -513,7 +514,7 @@ $('#btn-refine').addEventListener('click', () => run('Refinement study', async (
     ${r.levels.map((l) => `<tr><td>×${l.refine}</td><td>${fmt(l.size, 'm')}</td><td>${l.unknowns}</td>${qs.map(([q]) => `<td>${fmt(l.values[q], unitOf(q))}</td>`).join('')}</tr>`).join('')}</table>
     <table style="margin-top:12px"><tr><th>quantity</th><th>status</th><th>observed order</th><th>extrapolated</th><th>estimated error</th></tr>
     ${qs.map(([q, v]) => `<tr><td>${esc(q)}</td><td class="${(v.status || '').startsWith('not') ? 'bad' : 'ok'}">${esc(v.status || '—')}</td><td>${fmt(v.observed_order)}</td><td>${fmt(v.extrapolated, unitOf(q))}</td><td>${fmt(v.estimated_error_last)}</td></tr>`).join('')}</table>
-    <p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a>. A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.</p>`;
+    <p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a>. ${t('A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.')}</p>`;
   tab('study');
 }));
 $('#btn-compare').addEventListener('click', () => run('Comparison', async () => {
@@ -534,10 +535,10 @@ $('#btn-search').addEventListener('click', () => run('Design search', async () =
     .map((c) => `<tr><td>${esc(JSON.stringify(c.changes))}</td><td>${fmt(c.objective, unitOf(oq))}</td><td>${fmt(c.second, unitOf(tq || ''))}</td></tr>`).join('');
   $('#pane-study').innerHTML = `<h2>Design search</h2>
     ${r.finalists.length ? `<p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p>` : ''}
-    <p>${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.</p>
+    <p>${spanish ? `${r.evaluated} candidatos evaluados; ${r.feasible} cumplen los requisitos en la malla de búsqueda.` : `${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.`}</p>
     <p>Recommended: <b class="${r.recommended ? 'ok' : 'bad'}">${r.recommended ? esc(JSON.stringify(r.recommended.changes)) : 'no candidate survived the checks'}</b></p>
-    <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${esc(oq)} (search)</th><th>${esc(oq)} (fine mesh)</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
-    <h2 style="margin-top:14px">Trade-off frontier (${esc(oq)} vs ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${esc(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
+    <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${esc(oq)} (${spanish ? 'búsqueda' : 'search'})</th><th>${esc(oq)} (${t('fine mesh')})</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
+    <h2 style="margin-top:14px">${spanish ? 'Frontera de compromiso' : 'Trade-off frontier'} (${esc(oq)} ${spanish ? 'frente a' : 'vs'} ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${esc(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
     <p class="muted">${readOnlyText(r.note)} ${t('Record')} <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
 }));
