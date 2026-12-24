@@ -62,6 +62,29 @@
   .questions { border: 1px solid var(--hoard-warning); background: rgba(212,168,67,.08); border-radius: var(--hoard-radius); padding: 10px 14px; margin-bottom: 12px; }
   .muted { color: var(--hoard-text-dim); font-size: 12px; }
   code { font-family: var(--hoard-font-mono); font-size: 12px; }
+  .fold { margin-top: 12px; border: 1px solid var(--hoard-border); border-radius: var(--hoard-radius); padding: 0 12px; }
+  .fold[open] { padding-bottom: 12px; }
+  .fold > summary { padding: 8px 0; cursor: pointer; font-size: 13px; }
+  .fold summary:focus-visible { outline: 2px solid var(--hoard-accent); outline-offset: -2px; }
+  #plan { display: block; width: 100%; cursor: pointer; }
+  #part { display: grid; gap: 14px; }
+  #part section { display: grid; gap: 4px; }
+  #part section > header { display: flex; justify-content: space-between; align-items: center; padding: 0; border: 0; background: none; }
+  #part section h2 { margin: 0; }
+  #part .add { width: auto; }
+  .pf { display: grid; grid-template-columns: minmax(90px, 2fr) 3fr; gap: 8px; align-items: center; margin: 0; }
+  .pf input[type=checkbox] { width: auto; }
+  .with-unit { display: flex; align-items: center; gap: 6px; min-width: 0; } .with-unit > small { min-width: 26px; }
+  :is(.with-unit, .limit, .corners) small { color: var(--hoard-text-dim); white-space: nowrap; }
+  .item { border-top: 1px solid var(--hoard-border); }
+  .item > summary { display: flex; gap: 8px; align-items: center; min-height: 34px; cursor: pointer; font-size: 13px; }
+  .item > summary > small { margin-left: auto; color: var(--hoard-text-dim); text-align: right; }
+  .item[open] > summary > span { color: var(--hoard-accent); }
+  .item .fields { display: grid; gap: 6px; padding: 2px 0 10px; } .item .fields > button { justify-self: end; }
+  .corners { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .corners.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .corners label { margin: 0; display: grid; gap: 2px; }
+  .limit { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px 28px auto; gap: 6px; align-items: center; font-size: 13px; }
+  .hoard-btn.small { min-height: 28px; padding: 2px 8px; font-size: 12px; }
   #status { min-height: 18px; font-size: 13px; color: var(--hoard-text-muted); margin-top: 8px; }
 </style>
 <script type="module" src="/api/family/related.js"></script>
@@ -84,6 +107,14 @@
         <button type="button" class="hoard-btn" data-copy="example">Copy address</button>
       </div>
       <p class="bad" id="example-message" role="status" hidden></p>
+      <details class="fold" id="part-box" hidden>
+        <summary>Edit the part with fields</summary>
+        <label for="part-name">Part name</label>
+        <input id="part-name" autocomplete="off">
+        <canvas id="plan" height="200"></canvas>
+        <div id="part"></div>
+        <div class="row" id="part-new"><button type="button" class="hoard-btn" data-blank="thermal">New part that heats up</button><button type="button" class="hoard-btn" data-blank="elastic">New part that holds weight</button></div>
+      </details>
       <label for="problem">Problem (SI units, temperatures in °C)</label>
       <textarea id="problem" spellcheck="false"></textarea>
       <label for="material">Material</label>
@@ -110,12 +141,27 @@
     </section>
     <section class="hoard-card">
       <h2>Variants</h2>
+      <details class="fold" id="try-box">
+        <summary>Try values</summary>
+        <label for="try-path">What changes</label><select id="try-path"></select>
+        <label for="try-values">Values</label><span class="with-unit"><input id="try-values"><small id="try-unit"></small></span>
+        <div class="row"><button type="button" class="hoard-btn" id="btn-try">Compare these values</button></div>
+      </details>
       <label for="variants">List of {name, changes: {dotted.path: value}}</label>
       <textarea id="variants" spellcheck="false"></textarea>
       <div class="row"><button class="hoard-btn" id="btn-compare">Compare variants</button></div>
     </section>
     <section class="hoard-card">
       <h2>Design search</h2>
+      <details class="fold" id="find-box">
+        <summary>Find the best</summary>
+        <label for="find-a">What changes</label><select id="find-a"></select>
+        <div class="corners two"><label><small>From</small><input id="find-a-min" type="number" step="any"></label><label><small>To</small><input id="find-a-max" type="number" step="any"></label></div>
+        <label for="find-b">What else changes</label><select id="find-b"></select>
+        <div class="corners two"><label><small>From</small><input id="find-b-min" type="number" step="any"></label><label><small>To</small><input id="find-b-max" type="number" step="any"></label></div>
+        <label for="find-goal">What to reach</label><select id="find-goal"></select>
+        <div class="row"><button type="button" class="hoard-btn" id="btn-find">Look between these values</button></div>
+      </details>
       <label for="search">Parameters, objective, held-out cases</label>
       <textarea id="search" spellcheck="false"></textarea>
       <div class="row"><button class="hoard-btn" id="btn-search">Search designs</button></div>
@@ -246,6 +292,8 @@ const translations = new Map(Object.entries({
   'safety factor vs yield': 'factor de seguridad frente al límite elástico', 'mass': 'masa',
   'applied force Fy': 'fuerza aplicada Fy', 'reaction Fy': 'reacción Fy', 'equilibrium residual': 'residuo de equilibrio',
   'mesh': 'malla', 'Results table': 'Tabla de resultados',
+  'Edit the part with fields': 'Cambiar la pieza con campos', 'New part that heats up': 'Pieza nueva que se calienta', 'New part that holds weight': 'Pieza nueva que sujeta peso',
+  'Compare these values': 'Comparar estos valores', 'What else changes': 'Qué más cambia', 'Look between these values': 'Buscar entre estos valores',
 }));
 const t = (message) => (spanish && translations.get(message)) || message;
 function localize(root) {
@@ -334,6 +382,7 @@ function showMaterial() {
   const number = (value) => new Intl.NumberFormat(spanish ? 'es-ES' : 'en', { maximumFractionDigits: 2 }).format(value);
   $('#material-facts').textContent = found ? [found.E && `E ${number(found.E / 1e9)} GPa`, found.nu && `ν ${number(found.nu)}`, found.density && `${number(found.density)} kg/m³`,
     found.k && `k ${number(found.k)} W/m·K`, found.yield && `${t('yield')} ${number(found.yield / 1e6)} MPa`].filter(Boolean).join(', ') : '';
+  document.dispatchEvent(new CustomEvent('maxwell-problem'));   // the fields of part.js follow the data
 }
 $('#material').addEventListener('change', (event) => {
   let problem;
@@ -482,7 +531,7 @@ function showResult(res) {
   const add = (label, v, u, cls = '') => cards.push(`<div class="stat"><b class="${cls}">${fmt(v, u)}</b><span>${esc(t(label))}</span></div>`);
   if (res.physics === 'thermal') {
     add('max temperature', S.max_temperature, '°C'); add('min temperature', S.min_temperature, '°C');
-    for (const [r, v] of Object.entries(S.region_avg_temperature || {})) add(`mean in ${r}`, v, '°C');
+    for (const [r, v] of Object.entries(S.region_avg_temperature || {})) add(spanish ? `media en ${r}` : `mean in ${r}`, v, '°C');
     const hb = S.heat_balance;
     add('heat in (sources + flux)', hb.sources_W + hb.flux_in_W, 'W');
     add('energy balance residual', hb.relative_residual, '', hb.relative_residual < 1e-6 ? 'ok' : 'bad');
@@ -499,7 +548,10 @@ function showResult(res) {
   $('#assumptions').innerHTML = res.assumptions.map((a) => `<li>${readOnlyText(a)}</li>`).join('') + (res.record_id ? `<li>${t('Saved as record')} <a href="${recordHref(res.record_id)}"><code>${esc(res.record_id)}</code></a></li>` : '');
   tab('result'); requestAnimationFrame(draw);
 }
-const reqTable = (reqs) => `<table><tr><th>quantity</th><th>limit</th><th>value</th><th></th></tr>${reqs.map((r) => `<tr><td>${esc(r.quantity)}</td><td>${r.max !== undefined ? '≤ ' + fmt(r.max) : ''}${r.min !== undefined ? '≥ ' + fmt(r.min) : ''}</td><td>${fmt(r.value, unitOf(r.quantity))}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'meets' : 'fails'}</td></tr>`).join('')}</table>`;
+// part.js knows the names of the measures and of what changes; without it they stay as they are in the data.
+const named = (q) => esc(window.maxwellPart?.quantityName(q) ?? q);
+const changed = (changes) => window.maxwellPart?.changesText(changes) ?? esc(JSON.stringify(changes));
+const reqTable = (reqs) => `<table><tr><th>quantity</th><th>limit</th><th>value</th><th></th></tr>${reqs.map((r) => `<tr><td>${named(r.quantity)}</td><td>${r.max !== undefined ? '≤ ' + fmt(r.max) : ''}${r.min !== undefined ? '≥ ' + fmt(r.min) : ''}</td><td>${fmt(r.value, unitOf(r.quantity))}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'meets' : 'fails'}</td></tr>`).join('')}</table>`;
 
 $('#btn-check').addEventListener('click', () => run('Check', async () => {
   const r = await api('/api/check', { problem: readJSON('#problem') });
@@ -510,17 +562,17 @@ $('#btn-solve').addEventListener('click', () => run('Solve', async () => showRes
 $('#btn-refine').addEventListener('click', () => run('Refinement study', async () => {
   const r = await api('/api/refinement', { problem: readJSON('#problem'), levels: [1, 2, 4] });
   const qs = Object.entries(r.quantities);
-  $('#pane-study').innerHTML = `<h2>Mesh refinement</h2><table><tr><th>level</th><th>element size</th><th>unknowns</th>${qs.map(([q]) => `<th>${esc(q)}</th>`).join('')}</tr>
+  $('#pane-study').innerHTML = `<h2>Mesh refinement</h2><table><tr><th>level</th><th>element size</th><th>unknowns</th>${qs.map(([q]) => `<th>${named(q)}</th>`).join('')}</tr>
     ${r.levels.map((l) => `<tr><td>×${l.refine}</td><td>${fmt(l.size, 'm')}</td><td>${l.unknowns}</td>${qs.map(([q]) => `<td>${fmt(l.values[q], unitOf(q))}</td>`).join('')}</tr>`).join('')}</table>
     <table style="margin-top:12px"><tr><th>quantity</th><th>status</th><th>observed order</th><th>extrapolated</th><th>estimated error</th></tr>
-    ${qs.map(([q, v]) => `<tr><td>${esc(q)}</td><td class="${(v.status || '').startsWith('not') ? 'bad' : 'ok'}">${esc(v.status || '—')}</td><td>${fmt(v.observed_order)}</td><td>${fmt(v.extrapolated, unitOf(q))}</td><td>${fmt(v.estimated_error_last)}</td></tr>`).join('')}</table>
+    ${qs.map(([q, v]) => `<tr><td>${named(q)}</td><td class="${(v.status || '').startsWith('not') ? 'bad' : 'ok'}">${esc(v.status || '—')}</td><td>${fmt(v.observed_order)}</td><td>${fmt(v.extrapolated, unitOf(q))}</td><td>${fmt(v.estimated_error_last)}</td></tr>`).join('')}</table>
     <p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a>. ${t('A peak that keeps growing is a singular point (sharp corner, clamped edge end), not a material failure prediction.')}</p>`;
   tab('study');
 }));
 $('#btn-compare').addEventListener('click', () => run('Comparison', async () => {
   const r = await api('/api/compare', { problem: readJSON('#problem'), variants: readJSON('#variants') });
   const qs = [...new Set(r.variants.flatMap((v) => (v.requirements || []).map((x) => x.quantity)))];
-  $('#pane-study').innerHTML = `<h2>Variants</h2><p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p><table><tr><th>variant</th>${qs.map((q) => `<th>${esc(q)}</th>`).join('')}<th>verdict</th></tr>
+  $('#pane-study').innerHTML = `<h2>Variants</h2><p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p><table><tr><th>variant</th>${qs.map((q) => `<th>${named(q)}</th>`).join('')}<th>verdict</th></tr>
     ${r.variants.map((v) => `<tr><td>${esc(v.name)}</td>${qs.map((q) => { const x = (v.requirements || []).find((y) => y.quantity === q); return `<td class="${x ? (x.ok ? '' : 'bad') : ''}">${x ? fmt(x.value, unitOf(q)) : '—'}</td>`; }).join('')}<td class="${v.verdict === 'pass' ? 'ok' : 'bad'}">${esc(v.verdict)}${v.error ? ': ' + esc(v.error) : ''}</td></tr>`).join('')}</table>
     <p>Meet every requirement: <b>${r.passing.length ? r.passing.map(esc).join(', ') : 'none'}</b></p><p class="muted">Record <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
@@ -530,15 +582,15 @@ $('#btn-search').addEventListener('click', () => run('Design search', async () =
   const r = await api('/api/search', { problem: readJSON('#problem'), ...s });
   const oq = r.objective.quantity, tq = r.tradeoff_quantity;
   const front = new Set(r.frontier_ids);
-  const fin = r.finalists.map((f) => `<tr><td>${esc(JSON.stringify(f.changes))}</td><td>${fmt(f.search_objective, unitOf(oq))}</td><td>${fmt(f.fine_objective, unitOf(oq))}</td><td class="${f.fine_verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(f.fine_verdict))}</td><td>${f.holdout.map((h) => `<span class="${h.verdict === 'pass' ? 'ok' : 'bad'}">${esc(h.name)}: ${esc(t(h.verdict))}</span>`).join('<br>') || '—'}</td><td class="${f.accepted ? 'ok' : 'bad'}">${f.accepted ? 'accepted' : 'rejected'}</td></tr>`).join('');
+  const fin = r.finalists.map((f) => `<tr><td>${changed(f.changes)}</td><td>${fmt(f.search_objective, unitOf(oq))}</td><td>${fmt(f.fine_objective, unitOf(oq))}</td><td class="${f.fine_verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(f.fine_verdict))}</td><td>${f.holdout.map((h) => `<span class="${h.verdict === 'pass' ? 'ok' : 'bad'}">${esc(h.name)}: ${esc(t(h.verdict))}</span>`).join('<br>') || '—'}</td><td class="${f.accepted ? 'ok' : 'bad'}">${f.accepted ? 'accepted' : 'rejected'}</td></tr>`).join('');
   const rows = r.candidates.filter((c) => front.has(c.id)).sort((a, b) => a.objective - b.objective)
-    .map((c) => `<tr><td>${esc(JSON.stringify(c.changes))}</td><td>${fmt(c.objective, unitOf(oq))}</td><td>${fmt(c.second, unitOf(tq || ''))}</td></tr>`).join('');
+    .map((c) => `<tr><td>${changed(c.changes)}</td><td>${fmt(c.objective, unitOf(oq))}</td><td>${fmt(c.second, unitOf(tq || ''))}</td></tr>`).join('');
   $('#pane-study').innerHTML = `<h2>Design search</h2>
     ${r.finalists.length ? `<p><a class="hoard-btn" href="/studies/${encodeURIComponent(r.record_id)}">${t('Solve a saved variant')}</a></p>` : ''}
     <p>${spanish ? `${r.evaluated} candidatos evaluados; ${r.feasible} cumplen los requisitos en la malla de búsqueda.` : `${r.evaluated} candidates evaluated, ${r.feasible} meet the requirements on the search mesh.`}</p>
-    <p>Recommended: <b class="${r.recommended ? 'ok' : 'bad'}">${r.recommended ? esc(JSON.stringify(r.recommended.changes)) : 'no candidate survived the checks'}</b></p>
-    <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${esc(oq)} (${spanish ? 'búsqueda' : 'search'})</th><th>${esc(oq)} (${t('fine mesh')})</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
-    <h2 style="margin-top:14px">${spanish ? 'Frontera de compromiso' : 'Trade-off frontier'} (${esc(oq)} ${spanish ? 'frente a' : 'vs'} ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${esc(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
+    <p>Recommended: <b class="${r.recommended ? 'ok' : 'bad'}">${r.recommended ? changed(r.recommended.changes) : 'no candidate survived the checks'}</b></p>
+    <h2 style="margin-top:14px">Finalists re-checked</h2><table><tr><th>parameters</th><th>${named(oq)} (${spanish ? 'búsqueda' : 'search'})</th><th>${named(oq)} (${t('fine mesh')})</th><th>fine mesh</th><th>held-out cases</th><th></th></tr>${fin}</table>
+    <h2 style="margin-top:14px">${spanish ? 'Frontera de compromiso' : 'Trade-off frontier'} (${named(oq)} ${spanish ? 'frente a' : 'vs'} ${esc(tq || '—')})</h2><table><tr><th>parameters</th><th>${named(oq)}</th><th>${esc(tq || '')}</th></tr>${rows}</table>
     <p class="muted">${readOnlyText(r.note)} ${t('Record')} <a href="${recordHref(r.record_id)}"><code>${esc(r.record_id)}</code></a></p>`;
   tab('study');
 }));
@@ -670,6 +722,7 @@ function renderRecord(record) {
   const summary = Object.entries(out.summary || {}).filter(([, value]) => typeof value === 'number');
   const notes = out.assumptions?.length ? out.assumptions : (out.note ? [out.note] : []);
   $('#record-body').innerHTML = `<p class="muted">${facts.map(([key, value]) => `${t(key)}: ${esc(t(value))}`).join(' · ')}</p>
+    ${record.kind === 'solve' && record.input?.problem?.domain ? `<img alt="${t('Field')}" src="/api/records/${encodeURIComponent(record.id)}/field.png" style="display:block;max-width:min(100%,560px);margin:12px 0;border-radius:var(--hoard-radius)" onerror="this.hidden=true">` : ''}
     ${record.input?.problem ? `<p class="muted">${t('Its problem is loaded in the editor.')}</p>` : ''}
     ${summary.length ? `<h2>${t('Summary')}</h2><dl>${summary.map(([key, value]) => `<dt>${esc(t(key.replaceAll('_', ' ')))}</dt><dd>${fmt(value, unitOf(key))}</dd>`).join('')}</dl>` : ''}
     ${notes.length ? `<h2>${t('Assumptions')}</h2><ul class="notes">${notes.map((note) => `<li>${readOnlyText(note)}</li>`).join('')}</ul>` : ''}`;
@@ -777,5 +830,6 @@ loadRefs(linkedRecord === null && linkedExample === null ? linkedReference : nul
 </script>
 <script src="/static/saved-studies-nav.js" defer></script>
 <script src="/static/study-related.js" defer></script>
+<script type="module" src="/static/part.js"></script>
 </body>
 </html>
